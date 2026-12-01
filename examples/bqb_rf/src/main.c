@@ -68,7 +68,11 @@ void config_uart(uint32_t freq, uint32_t baud)
     config.ClockFrequency    = freq;
     config.BaudRate          = baud;
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    apUART_Initialize(COMM_PORT, &config, UART_INTBIT_RECEIVE);
+#else
     apUART_Initialize(COMM_PORT, &config, UART_INTBIT_RECEIVE | UART_INTBIT_TRANSMIT);
+#endif
 }
 
 void setup_peripherals(void)

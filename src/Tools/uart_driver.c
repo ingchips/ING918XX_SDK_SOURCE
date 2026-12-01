@@ -43,7 +43,12 @@ wait:
                 ctx->read_next = (ctx->read_next + 1) & UART_BUFF_SIZE_MASK;
             }
             else
+            {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                apUART_Enable_TRANSMIT_INT(ctx->port);
+#endif
                 goto wait;
+            }
         }
     }
 }
@@ -59,7 +64,11 @@ uint32_t uart_driver_isr(void *user_data)
 
     while(1)
     {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        status = ctx.port->Interrupt;
+#else
         status = apUART_Get_all_raw_int_stat(ctx.port);
+#endif
         if (status == 0)
             break;
 
@@ -74,7 +83,12 @@ uint32_t uart_driver_isr(void *user_data)
 
         // tx int
         if (status & (1 << bsUART_TRANSMIT_INTENAB))
+        {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            apUART_Disable_TRANSMIT_INT(ctx.port);
+#endif
             driver_trigger_output(&ctx);
+        }
     }
     return 0;
 }
