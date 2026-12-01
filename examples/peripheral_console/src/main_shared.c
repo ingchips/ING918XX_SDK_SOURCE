@@ -185,10 +185,11 @@ uint32_t query_deep_sleep_allowed(void *dummy, void *user_data)
 #elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_916)
     GIO_EnableRetentionGroupA(1);
     return PLATFORM_ALLOW_DEEP_SLEEP | PLATFORM_ALLOW_BLE_ONLY_SLEEP;
-#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
-    return 0;
+#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
     GIO_EnableRetentionGroupA(1);
     return PLATFORM_ALLOW_DEEP_SLEEP | PLATFORM_ALLOW_BLE_ONLY_SLEEP;
+#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    return 0;
 #else
     #error unknown or unsupported chip family
     return 0;
@@ -197,9 +198,9 @@ uint32_t query_deep_sleep_allowed(void *dummy, void *user_data)
 
 uint32_t idle_proc(void *dummy, void *user_data)
 {
-//    __DSB();
-//    __WFI();
-//    __ISB();
+    __DSB();
+    __WFI();
+    __ISB();
 	return 0;
 }
 
@@ -272,6 +273,7 @@ void _app_main()
 #endif
 #endif
 
+#if (INGCHIPS_FAMILY != INGCHIPS_FAMILY_26)
 #ifdef USE_OSC32K
     platform_config(PLATFORM_CFG_RT_OSC_EN, PLATFORM_CFG_ENABLE);
     platform_config(PLATFORM_CFG_RT_CLK, PLATFORM_RT_OSC);
@@ -282,6 +284,7 @@ void _app_main()
     platform_config(PLATFORM_CFG_RT_CLK_ACC, 500);
 #else
     platform_config(PLATFORM_CFG_RT_CLK_ACC, 800);
+#endif
 #endif
 #endif
 
@@ -298,7 +301,11 @@ void _app_main()
     platform_config(PLATFORM_CFG_TRACE_MASK, 0x0);
 #endif
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    platform_config(PLATFORM_CFG_POWER_SAVING, PLATFORM_CFG_DISABLE);
+#else
     platform_config(PLATFORM_CFG_POWER_SAVING, PLATFORM_CFG_ENABLE);
+#endif
 
 #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_918)
     // make sure that RAM does not exceed 0x20004000
@@ -369,7 +376,10 @@ void _app_main()
     platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 2045);
 #elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
     SYSCTRL_EnableDCDCMode(0);
-    platform_config(PLATFORM_CFG_DEEP_SLEEP_TIME_REDUCTION, 3800);
-    platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 2045);
+    SYSCTRL_SelectFlashClk(SYSCTRL_CLK_SLOW);
+    SYSCTRL_SelectHClk(SYSCTRL_CLK_SLOW);
+    SYSCTRL_ConfigPLLClk(5, 70, 1);
+    SYSCTRL_SelectFlashClk(SYSCTRL_CLK_PLL_DIV_4);
+    SYSCTRL_SelectHClk(SYSCTRL_CLK_PLL_DIV_3);
 #endif
 }
