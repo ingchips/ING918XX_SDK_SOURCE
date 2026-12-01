@@ -44,7 +44,7 @@ void rf_enable_powerboost(void)
     SYSCTRL_SetLDOOutputRF(SYSCTRL_LDO_RF_OUTPUT_1V800);
 }
 
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
 
 #include "peripheral_sysctrl.h"
 
@@ -53,8 +53,12 @@ static const uint32_t rf_data[] = {
 };
 
 
-// If set value is 0, use LDO mode.
+// If set value is 0, use LDO mode. ING26 currently uses LDO mode only.
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USE_DCDC_MODE 0
+#else
 #define USE_DCDC_MODE 1
+#endif
 
 static const int16_t power_mapping[] = {
     -6140, -2336, -1781, -1436, -1181, -1003, -836, -744, -640, -536, -454, -376, -301, -233, -175, -119,

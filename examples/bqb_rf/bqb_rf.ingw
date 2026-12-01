@@ -3,28 +3,28 @@
  "bundle_meta": {
   "var": {
    "link_layer_features": {
-    "value": "bf79ff07fe000000",
-    "addr": 33724492
+    "value": "ff71ff07fe000000",
+    "addr": 33735272
    }
   },
   "rom": {
-   "size": 171168,
+   "size": 182296,
    "base": 33562624
   },
   "ram": {
-   "size": 21692,
+   "size": 21684,
    "base": 536870912
   },
   "app": {
-   "base": 33734656
+   "base": 33746944
   },
   "version": [
-   2,8,0]
+   30,10,0]
  },
- "tc_dir": "C:\\Keil_v5\\UV4",
+ "tc_dir": "C:\/Keil_v5\/uv4",
  "eflash_addr": "0x42000",
  "ide_ver": "5",
- "ide_exe": "C:\\Keil_v5\\UV4\\UV4.exe",
+ "ide_exe": "C:\/Keil_v5\/uv4\/uv4.exe",
  "use_uart_trace": false,
  "ota": false,
  "ide": "keil",
@@ -40,7 +40,7 @@
  "template": "C:\\projects\\ingWizard\\templates\\extension\\peripheral",
  "coding_adv": false,
  "key_incode": true,
- "series": "ING9168xx",
+ "series": "ING268xx",
  "proj_name": "bqb_rf",
  "sdk_release_path": "..\/..",
  "printf_port": "uart0",
@@ -54,14 +54,14 @@
  "pb_adv": true,
  "pb_gatt": true,
  "deep_sleep": true,
- "proj_dir": "C:\/projects\/ingchips\/SDK_Release\/examples\\bqb_rf",
+ "proj_dir": "C:\/ming\/ING918XX_SDK_SOURCE\/examples\\bqb_rf",
  "heap_size": 0,
  "power_saving": false,
  "secondary": false,
  "bundle": "extension",
- "app_rom_size": "344064",
- "app_rom_addr": "33734656",
- "family": "ing916",
+ "app_rom_size": "331776",
+ "app_rom_addr": "33746944",
+ "family": "ing26",
  "vcode": true,
  "heap_override": false,
  "trace_mask_nim": "",
@@ -76,8 +76,8 @@
  },
  "keil": true,
  "cmsis": "",
- "app_ram_size": 11072,
- "app_ram_addr": 536892608,
+ "app_ram_size": 19272,
+ "app_ram_addr": 536892600,
  "k5_cc_ver": "6",
  "printf_enable": true,
  "ota_ver_patch": "0",

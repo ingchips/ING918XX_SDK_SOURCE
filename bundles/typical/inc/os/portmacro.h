@@ -8,7 +8,7 @@
     #else
       #include "./portable/GCC/ARM_CM3/portmacro.h"
     #endif
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_916)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_916) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
     #if   defined ( __CC_ARM )
       #include "./portable/RVDS/ARM_CM4F/portmacro.h"
 

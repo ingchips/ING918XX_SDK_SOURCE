@@ -33,7 +33,11 @@ static uint32_t cb_heap_out_of_mem(uint32_t tag, void *_)
     for (;;);
 }
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define COMM_PORT    APB1_UART0
+#else
 #define COMM_PORT    APB_UART0
+#endif
 
 uint32_t cb_putc(char *c, void *dummy)
 {
@@ -69,6 +73,9 @@ void config_uart(uint32_t freq, uint32_t baud)
 
 void setup_peripherals(void)
 {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    SYSCTRL_ClearClkGateMulti(1ULL << SYSCTRL_ITEM_APB1_UART0);
+#endif
     config_uart(OSC_CLK_FREQ, 115200);
 }
 
@@ -93,7 +100,7 @@ static void normal_rf_power_cfg(void)
 #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_916)
     SYSCTRL_SetBuckDCDCOutput(SYSCTRL_BUCK_DCDC_OUTPUT_1V500);
     SYSCTRL_SetLDOOutputRF(SYSCTRL_LDO_RF_OUTPUT_1V300);
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
     // Boost mode switches the internal supply to BUCK DCDC. Restore the
     // default LDO path when leaving boost mode.
     SYSCTRL_EnableDCDCMode(0);

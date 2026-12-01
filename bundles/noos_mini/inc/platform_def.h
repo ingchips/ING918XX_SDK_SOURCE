@@ -18,6 +18,11 @@
     #define   SYS_MEMORY_SIZE_KiB   48
     #define SHARE_MEMORY_SIZE_KiB    8
 
+#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+
+    #define   SYS_MEMORY_SIZE_KiB   48
+    #define SHARE_MEMORY_SIZE_KiB   24
+
 #else
     #error unknown or unsupported chip family
 #endif

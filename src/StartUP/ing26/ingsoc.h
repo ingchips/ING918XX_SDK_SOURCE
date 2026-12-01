@@ -72,7 +72,7 @@ typedef enum
 #include <core_cm4.h>                       /* Processor and core peripherals                    */
 #include <stdint.h>
 
-#include "__ingsoc.h"
+#include "../__ingsoc.h"
 
 #define INGCHIPS_FAMILY                 INGCHIPS_FAMILY_26
 
@@ -703,6 +703,7 @@ typedef struct
 #define QSPI1_MEM_BASE     ((uint32_t)0x04000000UL)
 #define QSPI2_MEM_BASE     ((uint32_t)0x06000000UL)
 #define SYS_MEM_BASE       ((uint32_t)0x20000000UL)
+#define SHARE_MEM_BASE     ((uint32_t)0x40120000UL)
 #define QSPI1_RAM_BASE     ((uint32_t)0x24000000UL)
 #define QSPI2_RAM_BASE     ((uint32_t)0x26000000UL)
 
@@ -800,6 +801,9 @@ typedef struct
 #define APB_SPI             APB1_SSP1
 #define APB_QSPI1           APB2_SSP0
 #define APB_QSPI2           APB1_SSP2
+#define APB_UART0           APB1_UART0
+#define APB_UART1           APB1_UART1
+#define APB_I2C0            APB1_I2C0
 
 // Test if in interrupt mode
 #define IS_IN_INTERRUPT() ((SCB->ICSR & SCB_ICSR_VECTACTIVE_Msk) != 0)
@@ -815,7 +819,6 @@ typedef struct
     #include "peripheral_gpio.h"
     #include "peripheral_i2c.h"
     #include "peripheral_i2s.h"
-    #include "peripheral_pdm.h"
     #include "peripheral_pte.h"
     #include "peripheral_pwm.h"
     #include "peripheral_qdec.h"

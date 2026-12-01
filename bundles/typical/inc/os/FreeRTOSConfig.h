@@ -99,6 +99,8 @@
 #define configCPU_CLOCK_HZ          SYSCTRL_GetHClk()
 #elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
 #define configCPU_CLOCK_HZ          SYSCTRL_GetHClk()
+#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define configCPU_CLOCK_HZ          SYSCTRL_GetHClk()
 #else
 #error unknown chip family
 #endif

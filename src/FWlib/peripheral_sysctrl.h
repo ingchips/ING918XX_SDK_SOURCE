@@ -2851,6 +2851,13 @@ typedef enum {
 void SYSCTRL_EnableBuckDCDC(uint8_t enable);
 
 /**
+ * @brief Switch between BUCK DC-DC and LDO power path
+ *
+ * @param[in] mode          1: BUCK DC-DC mode, 0: LDO mode
+ */
+void SYSCTRL_EnableDCDCMode(uint8_t mode);
+
+/**
  * @brief Enable PVD interrupt
  *
  * Note: BOR of ING916 relies on both PVD (Power Voltage Detector) & PDR (Power Down Reset):
