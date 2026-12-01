@@ -2176,6 +2176,9 @@ typedef enum {
 #define  SYSCTRL_ClkGate_AHB_LPTIMER            SYSCTRL_ITEM_AHB_LPTIMER
 #define  SYSCTRL_ClkGate_AHB_LPQDEC             SYSCTRL_ITEM_AHB_LPQDEC
 
+#define  SYSCTRL_ITEM_APB_UART0                 SYSCTRL_ITEM_APB1_UART0
+#define  SYSCTRL_ITEM_APB_UART1                 SYSCTRL_ITEM_APB1_UART1
+
 typedef SYSCTRL_Item SYSCTRL_ClkGateItem;
 
 typedef SYSCTRL_Item SYSCTRL_ResetItem;
@@ -3015,6 +3018,10 @@ int SYSCTRL_SelectHClkChecked(SYSCTRL_ClkMode mode, uint32_t max_polls);
 int SYSCTRL_SelectFlashClkChecked(SYSCTRL_ClkMode mode, uint32_t max_polls);
 uint32_t SYSCTRL_GetPClk2(void);
 uint32_t SYSCTRL_GetFastPreCLK(void);
+void SYSCTRL_SelectTimerClk(timer_port_t port, SYSCTRL_ClkMode mode);
+#define SYSCTRL_SelectSpiClk(port, mode) SYSCTRL_SelectSpiClkDiv(port, mode, (mode) ? (uint8_t)(mode) : 1u)
+void SYSCTRL_SelectSpiClkDiv(spi_port_t port, SYSCTRL_ClkMode mode, uint8_t div);
+void SYSCTRL_SelectUartClk(uart_port_t port, SYSCTRL_ClkMode mode);
 void SYSCTRL_SelectLpTimerClk(SYSCTRL_LpClkMode mode);
 void SYSCTRL_SelectLpUartClk(SYSCTRL_LpClkMode mode);
 void SYSCTRL_SelectLpQdecClk(SYSCTRL_LpClkMode mode);

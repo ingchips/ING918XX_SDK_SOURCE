@@ -137,7 +137,7 @@ extern int adv_tx_power;
 
 static void setup_adv()
 {
-    const static bd_addr_t rand_addr = {0xFB, 0x89, 0x67, 0x45, 0x23, 0x01};
+    const static bd_addr_t rand_addr = {0xFB, 0x89, 0x67, 0x45, 0x23, 0x33};
     gap_set_adv_set_random_addr(0, rand_addr);
     gap_set_ext_adv_para(0,
                             CONNECTABLE_ADV_BIT | SCANNABLE_ADV_BIT | LEGACY_PDU_BIT,
@@ -187,7 +187,7 @@ static void user_packet_handler(uint8_t packet_type, uint16_t channel, const uin
             platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 155);
     #else
     #endif
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
             platform_config(PLATFORM_CFG_DEEP_SLEEP_TIME_REDUCTION, 4200);
             platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 3080);
 #endif

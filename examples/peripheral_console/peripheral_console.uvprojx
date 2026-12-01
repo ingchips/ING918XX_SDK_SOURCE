@@ -1,43 +1,46 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
 <Project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="project_projx.xsd">
+
   <SchemaVersion>2.1</SchemaVersion>
+
   <Header>### uVision Project, (C) Keil Software</Header>
+
   <Targets>
     <Target>
       <TargetName>Target 1</TargetName>
       <ToolsetNumber>0x4</ToolsetNumber>
       <ToolsetName>ARM-ADS</ToolsetName>
-      <pCCUsed>6190000::V6.19::ARMCLANG</pCCUsed>
+      <pCCUsed>6240000::V6.24::ARMCLANG</pCCUsed>
       <uAC6>1</uAC6>
       <TargetOption>
         <TargetCommonOption>
-          <Device>ing91800</Device>
+          <Device>ing2600</Device>
           <Vendor>INGChips</Vendor>
-          <PackID>INGChips.INGCHIPS_DeviceFamilyPack.0.9.0</PackID>
-          <PackURL>http://www.ingchips.com</PackURL>
-          <Cpu>CLOCK(32000000) CPUTYPE("Cortex-M3") ELITTLE IROM(0x4000-0x43fff) IRAM(0x20000000-0x2000ffff)</Cpu>
-          <FlashUtilSpec/>
-          <StartupFile/>
-          <FlashDriverDll/>
+          <PackID>INGChips.INGCHIPS_DeviceFamilyPack.1.0.1</PackID>
+          <PackURL>http://www.keil.com/pack</PackURL>
+          <Cpu>CLOCK(128000000) CPUTYPE("Cortex-M4") FPU2 ELITTLE IROM(0x2000000-0x21fffff) IRAM(0x20000000-0x20007fff)</Cpu>
+          <FlashUtilSpec></FlashUtilSpec>
+          <StartupFile></StartupFile>
+          <FlashDriverDll></FlashDriverDll>
           <DeviceId>0</DeviceId>
-          <RegisterFile/>
-          <MemoryEnv/>
-          <Cmp/>
-          <Asm/>
-          <Linker/>
-          <OHString/>
-          <InfinionOptionDll/>
-          <SLE66CMisc/>
-          <SLE66AMisc/>
-          <SLE66LinkerMisc/>
-          <SFDFile>$$Device:ing91800$SVD\ing91800.svd</SFDFile>
+          <RegisterFile></RegisterFile>
+          <MemoryEnv></MemoryEnv>
+          <Cmp></Cmp>
+          <Asm></Asm>
+          <Linker></Linker>
+          <OHString></OHString>
+          <InfinionOptionDll></InfinionOptionDll>
+          <SLE66CMisc></SLE66CMisc>
+          <SLE66AMisc></SLE66AMisc>
+          <SLE66LinkerMisc></SLE66LinkerMisc>
+          <SFDFile>$$Device:ING2600$SVD\ing26.svd</SFDFile>
           <bCustSvd>0</bCustSvd>
           <UseEnv>0</UseEnv>
-          <BinPath/>
-          <IncludePath/>
-          <LibPath/>
-          <RegisterFilePath/>
-          <DBRegisterFilePath/>
+          <BinPath></BinPath>
+          <IncludePath></IncludePath>
+          <LibPath></LibPath>
+          <RegisterFilePath></RegisterFilePath>
+          <DBRegisterFilePath></DBRegisterFilePath>
           <TargetStatus>
             <Error>0</Error>
             <ExitCodeStop>0</ExitCodeStop>
@@ -59,8 +62,8 @@
           <BeforeCompile>
             <RunUserProg1>0</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name/>
-            <UserProg2Name/>
+            <UserProg1Name></UserProg1Name>
+            <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
             <nStopU1X>0</nStopU1X>
@@ -69,8 +72,8 @@
           <BeforeMake>
             <RunUserProg1>0</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
-            <UserProg1Name/>
-            <UserProg2Name/>
+            <UserProg1Name></UserProg1Name>
+            <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
             <nStopB1X>0</nStopB1X>
@@ -80,14 +83,14 @@
             <RunUserProg1>1</RunUserProg1>
             <RunUserProg2>0</RunUserProg2>
             <UserProg1Name>fromelf.exe --bin -o peripheral_console.bin ./output/peripheral_console.axf</UserProg1Name>
-            <UserProg2Name/>
+            <UserProg2Name></UserProg2Name>
             <UserProg1Dos16Mode>0</UserProg1Dos16Mode>
             <UserProg2Dos16Mode>0</UserProg2Dos16Mode>
             <nStopA1X>0</nStopA1X>
             <nStopA2X>0</nStopA2X>
           </AfterMake>
           <SelectedForBatchBuild>0</SelectedForBatchBuild>
-          <SVCSIdString/>
+          <SVCSIdString></SVCSIdString>
         </TargetCommonOption>
         <CommonProperty>
           <UseCPPCompiler>0</UseCPPCompiler>
@@ -101,8 +104,8 @@
           <AssembleAssemblyFile>0</AssembleAssemblyFile>
           <PublicsOnly>0</PublicsOnly>
           <StopOnExitCode>3</StopOnExitCode>
-          <CustomArgument/>
-          <IncludeLibraryModules/>
+          <CustomArgument></CustomArgument>
+          <IncludeLibraryModules></IncludeLibraryModules>
           <ComprImg>1</ComprImg>
         </CommonProperty>
         <DllOption>
@@ -136,10 +139,10 @@
           <bUseTDR>1</bUseTDR>
           <Flash2>BIN\UL2CM3.DLL</Flash2>
           <Flash3>"" ()</Flash3>
-          <Flash4/>
-          <pFcarmOut/>
-          <pFcarmGrp/>
-          <pFcArmRoot/>
+          <Flash4></Flash4>
+          <pFcarmOut></pFcarmOut>
+          <pFcarmGrp></pFcarmGrp>
+          <pFcArmRoot></pFcArmRoot>
           <FcArmLst>0</FcArmLst>
         </Utilities>
         <TargetArmAds>
@@ -171,8 +174,8 @@
             <AdsLsxf>1</AdsLsxf>
             <RvctClst>0</RvctClst>
             <GenPPlst>0</GenPPlst>
-            <AdsCpuType>"Cortex-M3"</AdsCpuType>
-            <RvctDeviceName/>
+            <AdsCpuType>"Cortex-M4"</AdsCpuType>
+            <RvctDeviceName></RvctDeviceName>
             <mOS>0</mOS>
             <uocRom>0</uocRom>
             <uocRam>0</uocRam>
@@ -180,7 +183,7 @@
             <hadIRAM>1</hadIRAM>
             <hadXRAM>0</hadXRAM>
             <uocXRam>0</uocXRam>
-            <RvdsVP>0</RvdsVP>
+            <RvdsVP>2</RvdsVP>
             <RvdsMve>0</RvdsMve>
             <RvdsCdeCp>0</RvdsCdeCp>
             <nBranchProt>0</nBranchProt>
@@ -244,12 +247,12 @@
               <IRAM>
                 <Type>0</Type>
                 <StartAddress>0x20000000</StartAddress>
-                <Size>0x10000</Size>
+                <Size>0x8000</Size>
               </IRAM>
               <IROM>
                 <Type>1</Type>
-                <StartAddress>0x4000</StartAddress>
-                <Size>0x40000</Size>
+                <StartAddress>0x2000000</StartAddress>
+                <Size>0x200000</Size>
               </IROM>
               <XRAM>
                 <Type>0</Type>
@@ -273,8 +276,8 @@
               </OCR_RVCT3>
               <OCR_RVCT4>
                 <Type>1</Type>
-                <StartAddress>163840</StartAddress>
-                <Size>376832</Size>
+                <StartAddress>0x202d000</StartAddress>
+                <Size>0x53000</Size>
               </OCR_RVCT4>
               <OCR_RVCT5>
                 <Type>1</Type>
@@ -298,8 +301,8 @@
               </OCR_RVCT8>
               <OCR_RVCT9>
                 <Type>0</Type>
-                <StartAddress>536884712</StartAddress>
-                <Size>51736</Size>
+                <StartAddress>0x20003680</StartAddress>
+                <Size>0x8980</Size>
               </OCR_RVCT9>
               <OCR_RVCT10>
                 <Type>0</Type>
@@ -307,7 +310,7 @@
                 <Size>0x0</Size>
               </OCR_RVCT10>
             </OnChipMemories>
-            <RvctStartVector/>
+            <RvctStartVector></RvctStartVector>
           </ArmAdsMisc>
           <Cads>
             <interw>1</interw>
@@ -334,10 +337,10 @@
             <v6WtE>0</v6WtE>
             <v6Rtti>0</v6Rtti>
             <VariousControls>
-              <MiscControls/>
+              <MiscControls></MiscControls>
               <Define>USE_STDPERIPH_DRIVER,USE_POWER_LIB</Define>
-              <Undefine/>
-              <IncludePath>../../bundles/mini/inc;../../bundles/mini/inc/os;../../src/BSP;../../src/FWlib;../../src/StartUP/ing918;../../src/Tools;../../src</IncludePath>
+              <Undefine></Undefine>
+              <IncludePath>../../src/FWlib/ing26;../../src/FWlib/ing26;../../bundles/mini/inc;../../bundles/mini/inc/os;../../src/BSP;../../src/FWlib;../../src/FWlib/ing26;../../src/StartUP/ing26;../../src/Tools;../../src</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -352,10 +355,10 @@
             <useXO>0</useXO>
             <ClangAsOpt>4</ClangAsOpt>
             <VariousControls>
-              <MiscControls/>
-              <Define/>
-              <Undefine/>
-              <IncludePath/>
+              <MiscControls></MiscControls>
+              <Define></Define>
+              <Undefine></Undefine>
+              <IncludePath></IncludePath>
             </VariousControls>
           </Aads>
           <LDads>
@@ -367,13 +370,13 @@
             <useFile>0</useFile>
             <TextAddressRange>0x00000000</TextAddressRange>
             <DataAddressRange>0x00000000</DataAddressRange>
-            <pXoBase/>
-            <ScatterFile/>
-            <IncludeLibs/>
-            <IncludeLibsPath/>
-            <Misc/>
-            <LinkerInputFile/>
-            <DisabledWarnings/>
+            <pXoBase></pXoBase>
+            <ScatterFile></ScatterFile>
+            <IncludeLibs></IncludeLibs>
+            <IncludeLibsPath></IncludeLibsPath>
+            <Misc></Misc>
+            <LinkerInputFile></LinkerInputFile>
+            <DisabledWarnings></DisabledWarnings>
           </LDads>
         </TargetArmAds>
       </TargetOption>
@@ -412,14 +415,14 @@
           <GroupName>StartUP</GroupName>
           <Files>
             <File>
-              <FileName>startup_ing91800.s</FileName>
+              <FileName>startup_ing2600.s</FileName>
               <FileType>2</FileType>
-              <FilePath>.\src\startup_ing91800.s</FilePath>
+              <FilePath>.\src\startup_ing2600.s</FilePath>
             </File>
             <File>
               <FileName>symdefs.m</FileName>
               <FileType>3</FileType>
-              <FilePath>..\..\bundles\mini\ING9187xx\symdefs.m</FilePath>
+              <FilePath>..\..\bundles\mini\ING268xx\symdefs.m</FilePath>
             </File>
           </Files>
         </Group>
@@ -461,6 +464,66 @@
               <FileType>1</FileType>
               <FilePath>..\..\src\FWlib\peripheral_timer.c</FilePath>
             </File>
+            <File>
+              <FileName>peripheral_adc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_adc.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_i2c.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_i2c.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_pwm.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_rtc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_rtc.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_ssp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_ssp.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_asdm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_asdm.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_dma.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_dma.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_i2s.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_i2s.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_keyscan.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_keyscan.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_pte.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_pte.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_qdec.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_qdec.c</FilePath>
+            </File>
+            <File>
+              <FileName>peripheral_usb.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>../../src/FWlib/peripheral_usb.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -479,11 +542,12 @@
       </Groups>
     </Target>
   </Targets>
+
   <RTE>
     <apis/>
     <components>
       <component Cclass="CMSIS" Cgroup="CORE" Cvendor="ARM" Cversion="4.3.0" condition="Cortex-M Device">
-        <package url="http://www.keil.com/pack/" name="CMSIS" vendor="ARM" version="4.5.0" schemaVersion="1.3"/>
+        <package name="CMSIS" schemaVersion="1.3" url="http://www.keil.com/pack/" vendor="ARM" version="4.5.0"/>
         <targetInfos>
           <targetInfo name="Target 1"/>
         </targetInfos>
@@ -491,4 +555,5 @@
     </components>
     <files/>
   </RTE>
+
 </Project>

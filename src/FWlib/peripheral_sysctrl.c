@@ -3087,6 +3087,53 @@ void SYSCTRL_EnablePDRInt(uint8_t enable)
     ing26_ana_update(1u << 3, enable ? 1u << 3 : 0);
 }
 void SYSCTRL_ClearPDRInt(void) { ing26_ana_update(1u << 10, 1u << 10); }
+void SYSCTRL_SelectUartClk(uart_port_t port, SYSCTRL_ClkMode mode)
+{
+    uint32_t bit = (port == UART_PORT_0) ? 19u : 20u;
+    uint32_t value = APB1_SYSCTRL->CguCfg[1] & ~((1u << 5) | (1u << 11) | (7u << 29) | (1u << bit));
+    if (mode != SYSCTRL_CLK_SLOW) value |= (1u << bit);
+    APB1_SYSCTRL->CguCfg[1] = value;
+}
+
+void SYSCTRL_SelectSpiClkDiv(spi_port_t port, SYSCTRL_ClkMode mode, uint8_t div)
+{
+    uint32_t value;
+    uint32_t safe_div = (div == 0) ? 1u : (div > 31u ? 31u : (uint32_t)div);
+    switch (port) {
+        case SPI_PORT_0:
+            value = APB1_SYSCTRL->CguCfg[0] & ~((3u << 30) | (31u << 20));
+            APB1_SYSCTRL->CguCfg[0] = value | (safe_div << 20);
+            value = APB1_SYSCTRL->CguCfg[1] & ~((1u << 5) | (1u << 11) | (7u << 29) | (1u << 21));
+            APB1_SYSCTRL->CguCfg[1] = value | (mode ? (1u << 21) : 0u) | (1u << 30);
+            break;
+        case SPI_PORT_1:
+            value = APB1_SYSCTRL->CguCfg[1] & ~((1u << 5) | (1u << 11) | (7u << 29) | (1u << 22));
+            APB1_SYSCTRL->CguCfg[1] = value | (mode ? (1u << 22) : 0u);
+            break;
+        case SPI_PORT_2:
+            value = APB1_SYSCTRL->CguCfg[0] & ~((3u << 30) | 31u);
+            APB1_SYSCTRL->CguCfg[0] = value | safe_div;
+            value = APB1_SYSCTRL->CguCfg[1] & ~((1u << 5) | (1u << 11) | (7u << 29) | (1u << 18));
+            APB1_SYSCTRL->CguCfg[1] = value | (mode ? (1u << 18) : 0u) | (1u << 29);
+            break;
+        default:
+            break;
+    }
+}
+
+void SYSCTRL_SelectTimerClk(timer_port_t port, SYSCTRL_ClkMode mode)
+{
+    uint32_t bit = (port == TMR_PORT_0) ? 15u : 17u;
+    uint32_t value = APB1_SYSCTRL->CguCfg[1] & ~((1u << 5) | (1u << 11) | (7u << 29) | (1u << bit));
+    if (mode == SYSCTRL_CLK_32k) {
+        APB1_SYSCTRL->CguCfg[1] = value | (1u << bit);
+        return;
+    }
+    APB1_SYSCTRL->CguCfg[1] = value & ~(1u << 16);
+    value = APB1_SYSCTRL->CguCfg8 & ~((1u << 12) | (1u << 13) | (1u << 16) | (1u << 25) | (1u << 31) | (0xffu << 17));
+    APB1_SYSCTRL->CguCfg8 = value | (((uint32_t)mode & 0xffu) << 17) | (1u << 16);
+}
+
 void SYSCTRL_Reset(void)
 {
     SYSCTRL_ClearClkGate(SYSCTRL_ITEM_APB1_WDT);

@@ -86,6 +86,18 @@ uint32_t gpio_isr(void *user_data)
 void setup_peripherals(void)
 {
    // SYSCTRL_SetClkGateMulti((1 << SYSCTRL_ClkGate_APB_UART0));
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    SYSCTRL_ClearClkGateMulti(0
+                              | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_UART0)
+#ifdef USE_WATCHDOG
+                              | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_WDT)
+#endif
+#if (defined DETECT_KEY) || (LISTEN_TO_POWER_SAVING)
+                              | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_GPIO0)
+                              | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_PinCtrl)
+#endif
+    );
+#else
     SYSCTRL_ClearClkGateMulti(0
 #ifdef USE_WATCHDOG
                               | (1 << SYSCTRL_ClkGate_APB_WDT)
@@ -95,6 +107,7 @@ void setup_peripherals(void)
                               | (1 << SYSCTRL_ClkGate_APB_PinCtrl)
 #endif
     );
+#endif
 
 #ifdef DETECT_KEY
     PINCTRL_SetPadMux(KEY_PIN, IO_SOURCE_GPIO);
@@ -106,7 +119,7 @@ void setup_peripherals(void)
 
 #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_918)
     config_uart(OSC_CLK_FREQ, 115200);
-#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_916) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20))
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_916) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
     config_uart(SYSCTRL_GetClk(SYSCTRL_ITEM_APB_UART0), 115200);
 
 #ifdef DETECT_KEY
@@ -144,7 +157,7 @@ uint32_t on_deep_sleep_wakeup(const platform_wakeup_call_info_t *info, void *use
         setup_peripherals();
     else
         GIO_EnableRetentionGroupA(0);
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
     if (PLATFORM_WAKEUP_REASON_NORMAL == info->reason)
         setup_peripherals();
     else
@@ -172,7 +185,8 @@ uint32_t query_deep_sleep_allowed(void *dummy, void *user_data)
 #elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_916)
     GIO_EnableRetentionGroupA(1);
     return PLATFORM_ALLOW_DEEP_SLEEP | PLATFORM_ALLOW_BLE_ONLY_SLEEP;
-#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_20)
+#elif ((INGCHIPS_FAMILY == INGCHIPS_FAMILY_20) || (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26))
+    return 0;
     GIO_EnableRetentionGroupA(1);
     return PLATFORM_ALLOW_DEEP_SLEEP | PLATFORM_ALLOW_BLE_ONLY_SLEEP;
 #else
@@ -183,9 +197,9 @@ uint32_t query_deep_sleep_allowed(void *dummy, void *user_data)
 
 uint32_t idle_proc(void *dummy, void *user_data)
 {
-    __DSB();
-    __WFI();
-    __ISB();
+//    __DSB();
+//    __WFI();
+//    __ISB();
 	return 0;
 }
 
@@ -351,6 +365,10 @@ void _app_main()
     GIO_EnableDeepSleepWakeupSource(PIN_WAKEUP, 1, 1, PINCTRL_PULL_DOWN);
 #endif
     config_core_clocks_like_ing916();
+    platform_config(PLATFORM_CFG_DEEP_SLEEP_TIME_REDUCTION, 3800);
+    platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 2045);
+#elif (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    SYSCTRL_EnableDCDCMode(0);
     platform_config(PLATFORM_CFG_DEEP_SLEEP_TIME_REDUCTION, 3800);
     platform_config(PLATFORM_CFG_LL_DELAY_COMPENSATION, 2045);
 #endif
