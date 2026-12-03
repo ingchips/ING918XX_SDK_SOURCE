@@ -22,9 +22,21 @@
 
 #define USB_EP_DIRECTION  0x80
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+/* ING26 DWC2 DFIFO total depth is 2036 DWORDs. */
+#define RXFIFOSIZE       512
+#define TXFIFOSIZE       64
+#define USB_TXFIFO0_SIZE 16
+#define USB_TXFIFO1_SIZE 512
+#define USB_TXFIFO2_SIZE 64
+#define USB_TXFIFO3_SIZE 64
+#define USB_TXFIFO4_SIZE 64
+#define USB_TXFIFO5_SIZE 64
+#else
 /* Fixed, not allowed to change */
 #define RXFIFOSIZE 64
 #define TXFIFOSIZE 64
+#endif
 
 // =============================================================================
 /// This macro set the direction IN on an endpoint
@@ -170,6 +182,29 @@ typedef struct __attribute__((packed)) {
     uint8_t  nbConfig;
 } USB_DEVICE_DESCRIPTOR_REAL_T;
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+// =============================================================================
+/// Device qualifier descriptor structure
+// =============================================================================
+typedef struct __attribute__((packed)) {
+    uint8_t  size;
+    uint8_t  type;
+    uint16_t bcdUsb;
+    uint8_t  usbClass;
+    uint8_t  usbSubClass;
+    uint8_t  usbProto;
+    uint8_t  ep0Mps;
+    uint8_t  nbConfig;
+    uint8_t  reserved;
+} USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T;
+
+typedef enum {
+    USB_SPEED_UNKNOWN = 0,
+    USB_SPEED_HIGH,
+    USB_SPEED_FULL
+} USB_DEVICE_SPEED_E;
+#endif
+
 // =============================================================================
 /// Config descriptor structure
 // =============================================================================
@@ -293,6 +328,9 @@ typedef enum {
   USB_EVENT_DEVICE_SOF,
   USB_EVENT_DEVICE_SUSPEND,
   USB_EVENT_DEVICE_RESUME
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+  , USB_EVENT_DEVICE_ENUM_DONE
+#endif
 }USB_EVNET_TYPE_E ;
 
 typedef struct {
@@ -357,11 +395,19 @@ typedef struct {
 typedef struct {
   USB_DEVICE_STATE_E               DeviceState;
   USB_EP0_STATE_E                  Ep0State;
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+  USB_DEVICE_SPEED_E               DeviceSpeed;
+#endif
 
   // Transfert data
   USB_TRANSFERT_T             InTransfer [DIEP_NUM+1];
   USB_TRANSFERT_T             OutTransfer[DOEP_NUM+1];
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+  USB_VAR_EP_T                in_ep[TOTAL_EP_NUM];
+  USB_VAR_EP_T                out_ep[TOTAL_EP_NUM];
+#else
   USB_VAR_EP_T                ep[TOTAL_EP_NUM];
+#endif
   USB_INIT_CONFIG_T           UserConfig;
 } USB_GLOBAL_VAR_S;
 
@@ -542,6 +588,13 @@ extern void USB_SetInEndpointNak(uint8_t ep, uint8_t enable);
  * @param[out] null.
  */
 extern uint32_t USB_GetTransferedSize(uint8_t ep);
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+/**
+ * @brief Return negotiated USB device speed after ENUMDNE.
+ */
+extern USB_DEVICE_SPEED_E USB_GetDeviceSpeed(void);
+#endif
 
 #ifdef __cplusplus
   }

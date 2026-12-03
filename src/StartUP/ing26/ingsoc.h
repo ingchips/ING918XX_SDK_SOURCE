@@ -420,7 +420,11 @@ typedef struct
     __IO uint32_t      _NOT_USED_1[2];
     __IO uint32_t      UsbRFifoSize;    //0x0024
     __IO uint32_t      UsbTFifoSize;    //0x0028
-    __IO uint32_t      _NOT_USED_2[8];
+    __IO uint32_t      _NOT_USED_2[3];  //0x002C
+    __IO uint32_t      UsbGCCFG;        //0x0038
+    __IO uint32_t      UsbCID;          //0x003C
+    __IO uint32_t      UsbGSNPSID;      //0x0040
+    __IO uint32_t      _NOT_USED_2b[2]; //0x0044
     __IO uint32_t      UsbHConfig3;     //0x004C
     __IO uint32_t      _NOT_USED_3[45];
     __IO uint32_t      UsbIFifo[5];     //0x0104
@@ -458,6 +462,35 @@ typedef struct
     __IO uint8_t       _NOT_USED_54[576];//0x0BC0
     __IO uint32_t      UsbPCConfig;     //0x0E00
 } USB_TypeDef;
+
+typedef struct
+{
+    __IO uint32_t      PHY_CTRL_CFG0;   //0x0000: USB 2.0 HS nanoPHY Control Configuration0
+    __IO uint32_t      PHY_CTRL_CFG1;   //0x0004: USB 2.0 HS nanoPHY Control Configuration1
+} USB_PHY_CTRL_TypeDef;
+
+#define USB_PHY_CFG0_DEFAULT            0x09210000UL
+#define USB_PHY_CFG1_DEFAULT            0x0338F434UL
+#define USB_PHY_CFG0_DRVVBUS_Pos        0U
+#define USB_PHY_CFG0_DRVVBUS_Msk        (1UL << USB_PHY_CFG0_DRVVBUS_Pos)
+#define USB_PHY_CFG0_CHRGVBUS_Pos       1U
+#define USB_PHY_CFG0_CHRGVBUS_Msk       (1UL << USB_PHY_CFG0_CHRGVBUS_Pos)
+#define USB_PHY_CFG0_DISCHRGVBUS_Pos    2U
+#define USB_PHY_CFG0_DISCHRGVBUS_Msk    (1UL << USB_PHY_CFG0_DISCHRGVBUS_Pos)
+#define USB_PHY_CFG0_VBUSVLDEXTSEL_Pos  3U
+#define USB_PHY_CFG0_VBUSVLDEXTSEL_Msk  (1UL << USB_PHY_CFG0_VBUSVLDEXTSEL_Pos)
+#define USB_PHY_CFG0_VBUSVLDEXT_Pos     4U
+#define USB_PHY_CFG0_VBUSVLDEXT_Msk     (1UL << USB_PHY_CFG0_VBUSVLDEXT_Pos)
+#define USB_PHY_CFG0_OTGDISABLE_Pos     5U
+#define USB_PHY_CFG0_OTGDISABLE_Msk     (1UL << USB_PHY_CFG0_OTGDISABLE_Pos)
+#define USB_PHY_CFG0_COMMONONN_Pos      24U
+#define USB_PHY_CFG0_COMMONONN_Msk      (1UL << USB_PHY_CFG0_COMMONONN_Pos)
+#define USB_PHY_CFG0_PORTRESET_Pos      25U
+#define USB_PHY_CFG0_PORTRESET_Msk      (1UL << USB_PHY_CFG0_PORTRESET_Pos)
+#define USB_PHY_CFG0_LOOPBACKENB_Pos    26U
+#define USB_PHY_CFG0_LOOPBACKENB_Msk    (1UL << USB_PHY_CFG0_LOOPBACKENB_Pos)
+#define USB_PHY_CFG0_SLEEPM_Pos         27U
+#define USB_PHY_CFG0_SLEEPM_Msk         (1UL << USB_PHY_CFG0_SLEEPM_Pos)
 
 typedef struct
 {
@@ -719,6 +752,7 @@ typedef struct
 #define APB1_HUART0_BASE    (APB1_BASE + 0x08000)
 #define APB1_HUART1_BASE    (APB1_BASE + 0x09000)
 #define APB1_ISU_BASE       (APB1_BASE + 0x0a000)
+#define APB1_USB_PHY_CTRL_BASE (APB1_BASE + 0x0c000)
 #define APB1_DMA0_BASE      (APB1_BASE + 0x10000)
 #define APB1_SPI1_BASE      (APB1_BASE + 0x11000)
 #define APB1_RTIMER2_BASE   (APB1_BASE + 0x12000)
@@ -796,6 +830,7 @@ typedef struct
 #define AHB_LPTIMER         ((ETMR_TypeDef *)AONAPB_LPTIMER_BASE)
 #define AHB_LPQDEC          ((LPQDEC_TypeDef *)AONAPB_LPQDEC_BASE)
 #define AHB_USB             ((USB_TypeDef *)AHB_USB_BASE)
+#define APB1_USB_PHY_CTRL   ((USB_PHY_CTRL_TypeDef *)APB1_USB_PHY_CTRL_BASE)
 
 
 #define APB_SPI             APB1_SSP1

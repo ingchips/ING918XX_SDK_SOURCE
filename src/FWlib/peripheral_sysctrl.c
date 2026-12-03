@@ -2962,11 +2962,39 @@ void SYSCTRL_SelectUSBClk(SYSCTRL_ClkMode mode)
 
 void SYSCTRL_USBPhyConfig(uint8_t enable, uint8_t pull_sel)
 {
+    uint32_t val;
+
     if (enable) {
-        /* PHY[6:4] maps to AON1[23:21]; retain this family's drive code 4. */
-        set_reg_bits((volatile uint32_t *)(AON1_CTRL_BASE), 1ul | (1 << pull_sel) | (4 << 4), 9, 17);
+        /* 1. Enable APB clock for usb_phy_ctrl (0x4000c000). */
+        val = io_read(APB1_SYSCTRL_BASE + 0x08);
+        val |= (1UL << 30) | (1UL << 31);
+        io_write(APB1_SYSCTRL_BASE + 0x08, val);
+
+        /* 2. Power up AON2 USB domain and release usb_phy_ctrl APB reset. */
+        val = io_read(AON2_CTRL_BASE + 0x84);
+        val |= (1UL << 5) | (1UL << 6) | (1UL << 7) | (1UL << 11) | (1UL << 29);
+        io_write(AON2_CTRL_BASE + 0x84, val);
+
+        /* 3. Select normal clock & SW OTG ID (pull_sel == 3 selects Host; otherwise Device). */
+        val = io_read(AON2_CTRL_BASE + 0x54);
+        val &= ~((1UL << 10) | (1UL << 9));
+        if (pull_sel == 3u) {
+            val &= ~(1UL << 8);
+        } else {
+            val |= (1UL << 8);
+        }
+        io_write(AON2_CTRL_BASE + 0x54, val);
+
+        /* 4. Write full HS nanoPHY defaults (no read-modify-write) and pulse PORTRESET (~100us). */
+        APB1_USB_PHY_CTRL->PHY_CTRL_CFG1 = USB_PHY_CFG1_DEFAULT;
+        val = USB_PHY_CFG0_DEFAULT
+            | USB_PHY_CFG0_VBUSVLDEXTSEL_Msk
+            | USB_PHY_CFG0_VBUSVLDEXT_Msk;
+        APB1_USB_PHY_CTRL->PHY_CTRL_CFG0 = val | USB_PHY_CFG0_PORTRESET_Msk;
+        SYSCTRL_DelayCycles(1000000u, 100u);
+        APB1_USB_PHY_CTRL->PHY_CTRL_CFG0 = val;
     } else {
-        set_reg_bits((volatile uint32_t *)(AON1_CTRL_BASE), 0, 9, 17);
+        APB1_USB_PHY_CTRL->PHY_CTRL_CFG0 = USB_PHY_CFG0_DEFAULT | USB_PHY_CFG0_VBUSVLDEXTSEL_Msk;
     }
 }
 void SYSCTRL_ResetAllBlocks(void)

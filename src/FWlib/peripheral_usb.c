@@ -12,11 +12,28 @@
 // Ep0 Buffer
 static uint8_t g_UsbBufferEp0Out[USB_EP0_MPS] __attribute__((aligned(4)));
 static uint8_t g_UsbBufferEp0In[USB_EP0_MPS] __attribute__((aligned(4)));
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+/* DWC2 DMA on ING26 cannot read QSPI Flash (0x02xxxxxx); stage non-SRAM TX payloads into SRAM. */
+static uint8_t g_UsbEp0DmaTxBuf[1024] __attribute__((aligned(4)));
+#endif
 
 USB_GLOBAL_VAR_S g_UsbVar = {
     .DeviceState = USB_DEVICE_NONE,
     .Ep0State = EP0_DISCONNECT,
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    .DeviceSpeed = USB_SPEED_UNKNOWN,
+#endif
 };
+
+static inline USB_VAR_EP_T *USB_GetEpVar(uint8_t ep) {
+    uint8_t epNum = USB_EP_NUM(ep);
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    return USB_IS_EP_DIRECTION_IN(ep) ? &g_UsbVar.in_ep[epNum] : &g_UsbVar.out_ep[epNum];
+#else
+    (void)ep;
+    return &g_UsbVar.ep[epNum];
+#endif
+}
 
 static void nop(uint32_t n) {
     uint32_t i;
@@ -26,13 +43,63 @@ static void nop(uint32_t n) {
 }
 
 void USB_CoreReset(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    volatile uint32_t count = 0U;
+
+    while (!(AHB_USB->UsbRControl & (1U << 31))) {
+        if (++count > 200000U) {
+            return;
+        }
+    }
+    AHB_USB->UsbRControl |= (1U << 0);
+    nop(100);
+    count = 0U;
+    if (AHB_USB->UsbGSNPSID >= 0x4F54420AU) {
+        while (!(AHB_USB->UsbRControl & (1U << 29))) {
+            if (++count > 200000U) {
+                return;
+            }
+        }
+        AHB_USB->UsbRControl &= ~(1U << 0);
+        AHB_USB->UsbRControl |= (1U << 29);
+    } else {
+        while (AHB_USB->UsbRControl & (1U << 0)) {
+            if (++count > 200000U) {
+                return;
+            }
+        }
+    }
+#else
     while (!(AHB_USB->UsbRControl & (1U << 31)));
     AHB_USB->UsbRControl |= (1 << 0);
     nop(100); //have to wait before access
     while (AHB_USB->UsbRControl & (1 << 0));
+#endif
 }
 
 void USB_SetupDataFifo(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    static const uint16_t tx_fifo_sizes[DIEP_NUM] = {
+        USB_TXFIFO1_SIZE, USB_TXFIFO2_SIZE, USB_TXFIFO3_SIZE, USB_TXFIFO4_SIZE, USB_TXFIFO5_SIZE
+    };
+    uint32_t addr;
+    uint32_t i;
+
+    for (i = 0; i < DIEP_NUM; i++) {
+        AHB_USB->UsbIFifo[i] = 0U;
+    }
+
+    AHB_USB->UsbRFifoSize = RXFIFOSIZE;
+    addr = RXFIFOSIZE;
+
+    AHB_USB->UsbTFifoSize = addr | ((uint32_t)USB_TXFIFO0_SIZE << 16);
+    addr += USB_TXFIFO0_SIZE;
+
+    for (i = 0; i < DIEP_NUM; i++) {
+        AHB_USB->UsbIFifo[i] = addr | ((uint32_t)tx_fifo_sizes[i] << 16);
+        addr += tx_fifo_sizes[i];
+    }
+#else
     uint32_t addr, i;
 
     AHB_USB->UsbRFifoSize = RXFIFOSIZE;
@@ -45,9 +112,26 @@ void USB_SetupDataFifo(void) {
         addr += DEP_FSIZ;
         AHB_USB->UsbIFifo[i] = (addr) | (DEP_FSIZ << 16); //in terms of 32-bit words.
     }
+#endif
 }
 
 void USB_FlushTXFifo(uint8_t FifoNum) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    volatile uint32_t count = 0U;
+
+    while (!(AHB_USB->UsbRControl & (1U << 31))) {
+        if (++count > 200000U) {
+            return;
+        }
+    }
+    count = 0U;
+    AHB_USB->UsbRControl = (((uint32_t)(FifoNum & 0x1FU)) << 6) | (1U << 5);
+    while (AHB_USB->UsbRControl & (1U << 5)) {
+        if (++count > 200000U) {
+            break;
+        }
+    }
+#else
     if (!(AHB_USB->UsbIntStat & (0x1 << 6))) {
         AHB_USB->UsbDControl |= (0x1 << 7);
     }
@@ -59,17 +143,45 @@ void USB_FlushTXFifo(uint8_t FifoNum) {
     while (AHB_USB->UsbRControl & (0x1 << 5));
 
     AHB_USB->UsbDControl |= (0x1 << 8);
+#endif
 }
 
 void USB_FlushRXFifo(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    volatile uint32_t count = 0U;
+
+    while (!(AHB_USB->UsbRControl & (1U << 31))) {
+        if (++count > 200000U) {
+            return;
+        }
+    }
+    count = 0U;
+    AHB_USB->UsbRControl = (1U << 4);
+    while (AHB_USB->UsbRControl & (1U << 4)) {
+        if (++count > 200000U) {
+            break;
+        }
+    }
+#else
     AHB_USB->UsbDControl |= (0x1 << 9);
     while (!(AHB_USB->UsbDControl & (0x1 << 3)));
     AHB_USB->UsbRControl |= (0x1 << 4);
     while (AHB_USB->UsbRControl & (0x1 << 4));
     AHB_USB->UsbDControl |= (0x1 << 10);
+#endif
 }
 
 void USB_DeviceInitialization(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    AHB_USB->UsbIntMask &= ~((0x1U << 3) | (0x1U << 4) | (0x1U << 5) | (0x1U << 15));
+    AHB_USB->UsbPCConfig = 0U;
+
+    /* ING26 HS UTMI+ mode: DSPD = 0 (High-Speed), non-descriptor DMA. */
+    AHB_USB->UsbDConfig &= ~((3U << 0) | (0x7FU << 4) | (1U << 23) | (1U << 2));
+    AHB_USB->UsbDConfig |= (1U << 24);
+
+    AHB_USB->UsbIntMask |= (0x1U << 12) | (0x1U << 13) | (g_UsbVar.UserConfig.intmask);
+#else
     AHB_USB->UsbIntMask &= ~((0x1 << 3) | (0x1 << 4) | (0x1 << 5) | (0x1 << 15));
 
     AHB_USB->UsbDConfig |= (3 << 0) | (1 << 24);
@@ -79,6 +191,7 @@ void USB_DeviceInitialization(void) {
     AHB_USB->UsbDControl &= (~(0x1 << 1));
 
     AHB_USB->UsbIntMask |= (0x1 << 12) | (0x1 << 13) | (g_UsbVar.UserConfig.intmask);
+#endif
 }
 
 void USB_DeviceSetThreshold(void) {
@@ -95,6 +208,39 @@ void USB_DeviceSetThreshold(void) {
 }
 
 void USB_ResetAndConfig(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    /* Soft-disconnect and mask global interrupt before reconfiguring DWC2 HS core. */
+    AHB_USB->UsbDControl |= (1U << 1);
+    AHB_USB->UsbAConfig &= ~(1U << 0);
+
+    /* Power up transceiver and disable hardware VBUS pin sensing (software VBUSVLDEXT used). */
+    AHB_USB->UsbGCCFG = (1UL << 16) | (1UL << 21);
+
+    /* Select HS UTMI+ PHY (clear PHYSEL/ULPIFSLS/TSDPS/ULPIEVBUS*), then reset core. */
+    AHB_USB->UsbConfig &= ~((1UL << 6) | (1UL << 17) | (1UL << 20) | (1UL << 21) | (1UL << 22));
+    USB_CoreReset();
+
+    /* Force Device Mode and configure initial HS turnaround time (TRDT = 9, TOCAL = 7). */
+    AHB_USB->UsbConfig = (AHB_USB->UsbConfig & ~(1UL << 29)) | (1UL << 30);
+    AHB_USB->UsbConfig = (AHB_USB->UsbConfig & ~(0xFUL << 10)) | (9UL << 10) | 0x7UL;
+
+    USB_SetupDataFifo();
+
+    USB_FlushTXFifo(0x10);
+    USB_FlushRXFifo();
+
+    USB_DeviceInitialization();
+
+    AHB_USB->UsbIntStat |= AHB_USB->UsbIntStat;
+    AHB_USB->UsbOTGIntStat |= AHB_USB->UsbOTGIntStat;
+
+    USB_ResetTransfert();
+    USB_DeviceSetThreshold();
+
+    /* Enable Buffer DMA, INCR4 burst, and global interrupt, then attach DP pull-up. */
+    AHB_USB->UsbAConfig = (1U << 5) | (3U << 1) | (1U << 0);
+    AHB_USB->UsbDControl &= ~(1U << 1);
+#else
     AHB_USB->UsbConfig |= 1 << 6;
     USB_CoreReset();
 
@@ -115,6 +261,7 @@ void USB_ResetAndConfig(void) {
 
     USB_ResetTransfert();
     USB_DeviceSetThreshold();
+#endif
 }
 
 void USB_ReInit(void) {
@@ -134,6 +281,9 @@ USB_ERROR_TYPE_E USB_InitConfig(USB_INIT_CONFIG_T *config) {
 
     g_UsbVar.DeviceState = USB_DEVICE_NONE;
     g_UsbVar.Ep0State = EP0_DISCONNECT;
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    g_UsbVar.DeviceSpeed = USB_SPEED_UNKNOWN;
+#endif
     memcpy(&(g_UsbVar.UserConfig), config, sizeof(USB_INIT_CONFIG_T));
 
     USB_ResetAndConfig();
@@ -271,7 +421,14 @@ void USB_DisableEp(uint8_t ep) {
         }
     }
 
+    USB_GetEpVar(ep)->active = 0;
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    if (USB_IS_EP_DIRECTION_IN(ep)) {
+        USB_FlushTXFifo(epNum);
+    }
+#else
     USB_FlushTXFifo(epNum);
+#endif
     USB_CancelTransfert(ep);
 }
 
@@ -319,7 +476,7 @@ void USB_GetTransferSize(uint8_t ep, int32_t *size_p, uint16_t *nbPacket_p) {
     int32_t maxPacketSize;
     epNum = USB_EP_NUM(ep);
 
-    maxPacketSize = (int32_t)g_UsbVar.ep[epNum].maxpacket;
+    maxPacketSize = (int32_t)USB_GetEpVar(ep)->maxpacket;
     if (USB_IS_EP_DIRECTION_IN(ep)) {
         transfer = &g_UsbVar.InTransfer[epNum];
         switch (epNum) {
@@ -402,12 +559,20 @@ void USB_NewTransfer(uint8_t ep, int32_t size, uint16_t nbPacket) {
                 }
                 break;
             default:
-                AHB_USB->UsbDIxConfig[epNum - 1].DISizex =
-                    ((size & 0x7FFFF) << 0) | ((nbPacket & 0x3FF) << 19) | (1 << 29);
-                if (((AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx >> 18) & 0x3) == USB_EP_TYPE_ISO)
+                if (((AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx >> 18) & 0x3) == USB_EP_TYPE_ISO) {
+                    AHB_USB->UsbDIxConfig[epNum - 1].DISizex =
+                        ((size & 0x7FFFF) << 0) | ((nbPacket & 0x3FF) << 19) | (1 << 29);
                     AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx |=
                         (1U << 31) | (0x1 << 26) | ((AHB_USB->UsbDStatus & (1 << 8)) ? (1U << 28) : (1U << 29));
-                else AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx |= (1U << 31) | (0x1 << 26);
+                } else {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                    AHB_USB->UsbDIxConfig[epNum - 1].DISizex = ((size & 0x7FFFF) << 0) | ((nbPacket & 0x3FF) << 19);
+#else
+                    AHB_USB->UsbDIxConfig[epNum - 1].DISizex =
+                        ((size & 0x7FFFF) << 0) | ((nbPacket & 0x3FF) << 19) | (1 << 29);
+#endif
+                    AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx |= (1U << 31) | (0x1 << 26);
+                }
                 break;
         }
 
@@ -530,6 +695,7 @@ uint8_t USB_ContinueTransfer(uint8_t ep) {
 
 void USB_EnableEp(uint8_t ep, USB_EP_TYPE_T type) {
     uint8_t epNum = USB_EP_NUM(ep);
+    USB_VAR_EP_T *epVar = USB_GetEpVar(ep);
 
     if (USB_IS_EP_DIRECTION_IN(ep)) {
         if (0 == epNum) {
@@ -537,11 +703,22 @@ void USB_EnableEp(uint8_t ep, USB_EP_TYPE_T type) {
             AHB_USB->UsbDIInt0 |= AHB_USB->UsbDIInt0;
             AHB_USB->UsbDIntMask |= (0x1 << 0);
         } else {
-            AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx |= ((g_UsbVar.ep[epNum].maxpacket & 0x7FF) << 0) |
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            uint32_t ctrl = AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx;
+            ctrl &= ~((0x7FFU << 0) | (0x3U << 18) | (0xFU << 22));
+            ctrl |= ((epVar->maxpacket & 0x7FFU) << 0) | (((uint32_t)type & 0x3U) << 18) | (1U << 15)
+                  | (((uint32_t)epNum & 0xFU) << 22) | (1U << 28);
+            AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx = ctrl;
+#else
+            AHB_USB->UsbDIxConfig[epNum - 1].DICtrlx |= ((epVar->maxpacket & 0x7FF) << 0) |
                                                         ((type & 0x3) << 18) | (0x1 << 15) | ((epNum & 0xF) << 22) |
                                                         (0x1 << 28);
+#endif
             AHB_USB->UsbDIxConfig[epNum - 1].DIIntx |= AHB_USB->UsbDIxConfig[epNum - 1].DIIntx;
             AHB_USB->UsbDIntMask |= (1 << (epNum + 0));
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            USB_FlushTXFifo(epNum);
+#endif
         }
 
     } else {
@@ -550,8 +727,15 @@ void USB_EnableEp(uint8_t ep, USB_EP_TYPE_T type) {
             AHB_USB->UsbDOInt0 |= AHB_USB->UsbDOInt0;
             AHB_USB->UsbDIntMask |= (0x1 << 16);
         } else {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            uint32_t ctrl = AHB_USB->UsbDOxConfig[epNum - 1].DOCtrlx;
+            ctrl &= ~((0x7FFU << 0) | (0x3U << 18));
+            ctrl |= ((epVar->maxpacket & 0x7FFU) << 0) | (((uint32_t)type & 0x3U) << 18) | (1U << 15) | (1U << 28);
+            AHB_USB->UsbDOxConfig[epNum - 1].DOCtrlx = ctrl;
+#else
             AHB_USB->UsbDOxConfig[epNum - 1].DOCtrlx |=
-                ((g_UsbVar.ep[epNum].maxpacket & 0x7FF) << 0) | ((type & 0x3) << 18) | (0x1 << 15) | (0x1 << 28);
+                ((epVar->maxpacket & 0x7FF) << 0) | ((type & 0x3) << 18) | (0x1 << 15) | (0x1 << 28);
+#endif
             AHB_USB->UsbDOxConfig[epNum - 1].DOIntx |= AHB_USB->UsbDOxConfig[epNum - 1].DOIntx;
             AHB_USB->UsbDIntMask |= (1 << (epNum + 16));
         }
@@ -560,16 +744,19 @@ void USB_EnableEp(uint8_t ep, USB_EP_TYPE_T type) {
 
 USB_ERROR_TYPE_E USB_ConfigureEp(const USB_EP_DESCRIPTOR_REAL_T *ep) {
     uint8_t epNum;
+    USB_VAR_EP_T *epVar;
     USB_ERROR_TYPE_E error = USB_ERROR_NONE;
 
     epNum = USB_EP_NUM(ep->ep);
+    epVar = USB_GetEpVar(ep->ep);
 
-    g_UsbVar.ep[epNum].type = ep->type;
-    g_UsbVar.ep[epNum].maxpacket = ep->mps;
-    g_UsbVar.ep[epNum].is_in = USB_IS_EP_DIRECTION_IN(ep->ep) ? 1 : 0;
+    epVar->num = epNum;
+    epVar->type = ep->type;
+    epVar->maxpacket = ep->mps;
+    epVar->is_in = USB_IS_EP_DIRECTION_IN(ep->ep) ? 1 : 0;
 
     USB_EnableEp(ep->ep, (USB_EP_TYPE_T)(ep->attributes));
-    g_UsbVar.ep[epNum].active = 1;
+    epVar->active = 1;
 
     return (error);
 }
@@ -638,7 +825,11 @@ void USB_PCStopPhyClcok(uint8_t stop) {
     if (U_TRUE == stop) {
         AHB_USB->UsbPCConfig |= (0x1);
     } else {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        AHB_USB->UsbPCConfig &= ~(0x1U);
+#else
         AHB_USB->UsbDControl &= ~(0x1);
+#endif
     }
     nop(20); //required by HW
 }
@@ -696,7 +887,7 @@ uint32_t USB_CheckTransferZeroPktCondition(uint8_t ep) {
         }
 
         // If the total length is not multiple of MPS, zero-length packet will not be sent.
-        if (sizeTotalXfered % g_UsbVar.ep[epNum].maxpacket) {
+        if (sizeTotalXfered % USB_GetEpVar(ep)->maxpacket) {
             return 0;
         }
 
@@ -764,9 +955,33 @@ USB_ERROR_TYPE_E USB_SendData(uint8_t ep, void *buffer, uint16_t size, uint32_t 
 
     epNum = USB_EP_NUM(ep);
 
-    if ((epNum > DIEP_NUM) || (((uint32_t)buffer) & 0x3)) {
+    if (epNum > DIEP_NUM) {
         return USB_ERROR_INVALID_INPUT;
     }
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    if (size > 0U) {
+        const uint32_t addr = (uint32_t)buffer;
+        if (buffer == NULL) {
+            return USB_ERROR_INVALID_INPUT;
+        }
+        /* DWC2 internal DMA master cannot read QSPI Flash or non-SRAM regions. */
+        if ((addr < SYS_MEM_BASE) || (addr >= (SYS_MEM_BASE + 0x00100000UL))) {
+            if ((epNum != 0U) || (size > sizeof(g_UsbEp0DmaTxBuf))) {
+                return USB_ERROR_INVALID_INPUT;
+            }
+            memcpy(g_UsbEp0DmaTxBuf, buffer, size);
+            buffer = g_UsbEp0DmaTxBuf;
+        }
+    }
+    if (((uint32_t)buffer) & 0x3U) {
+        return USB_ERROR_INVALID_INPUT;
+    }
+#else
+    if (((uint32_t)buffer) & 0x3) {
+        return USB_ERROR_INVALID_INPUT;
+    }
+#endif
 
     if (epNum == 0) {
         activeEp = AHB_USB->UsbDICtrl0 & (0x1 << 15);
@@ -938,8 +1153,16 @@ uint32_t USB_IrqHandler(void *user_data) {
     uint32_t statusEp = 0, ep_intr = 0;
     USB_EVNET_HANDLER_T event;
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    AHB_USB->UsbIntStat = status;
+#else
     AHB_USB->UsbIntStat |= status;
+#endif
     if (status & (0x1 << 12)) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        AHB_USB->UsbDControl &= ~(1U << 0); /* Clear remote wakeup signaling */
+        g_UsbVar.DeviceSpeed = USB_SPEED_UNKNOWN;
+#endif
         //1. Set the NAK bit for all OUT endpoints:
         AHB_USB->UsbDOCtrl0 |= (0x1 << 27);
         for (i = 0; i < 5; i++) {
@@ -962,6 +1185,13 @@ uint32_t USB_IrqHandler(void *user_data) {
     }
 
     if (status & (0x1 << 13)) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        uint32_t enumspd = (AHB_USB->UsbDStatus >> 1) & 0x3U;
+        uint32_t trdt = (enumspd == 0U) ? 9U : 6U;
+        g_UsbVar.DeviceSpeed = (enumspd == 0U) ? USB_SPEED_HIGH : USB_SPEED_FULL;
+        AHB_USB->UsbConfig = (AHB_USB->UsbConfig & ~(0xFUL << 10)) | (trdt << 10) | 0x7UL;
+        AHB_USB->UsbDControl |= (1U << 8); /* CGINAK */
+#endif
         g_UsbVar.Ep0State = EP0_IDLE;
 
         AHB_USB->UsbDICtrl0 &= ~(0x3 << 0);
@@ -969,9 +1199,24 @@ uint32_t USB_IrqHandler(void *user_data) {
 
         USB_GetSetupPacket();
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        g_UsbVar.in_ep[0].active = 1;
+        g_UsbVar.in_ep[0].maxpacket = USB_EP0_MPS;
+        g_UsbVar.out_ep[0].active = 1;
+        g_UsbVar.out_ep[0].maxpacket = USB_EP0_MPS;
+#else
         g_UsbVar.ep[0].active = 1;
         g_UsbVar.ep[0].maxpacket = USB_EP0_MPS;
+#endif
         g_UsbVar.DeviceState |= (1 << USB_DEVICE_DEFAULT);
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        event.id = USB_EVENT_DEVICE_ENUM_DONE;
+        event.data.ep = (uint8_t)g_UsbVar.DeviceSpeed;
+        event.data.size = 0;
+        event.data.type = USB_CALLBACK_TYPE_ENABLE;
+        g_UsbVar.UserConfig.handler(&event);
+#endif
     }
 
     if ((status & (0x1 << 18)) && (g_UsbVar.DeviceState & (1 << USB_DEVICE_DEFAULT))) {
@@ -984,6 +1229,10 @@ uint32_t USB_IrqHandler(void *user_data) {
             if ((ep_intr >> epnum) & 0x1) {
                 if (0 == epnum) {
                     statusEp = AHB_USB->UsbDIInt0;
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                    /* Clear EP0 IN flags before starting the next HS packet to avoid losing rapid XFRC. */
+                    AHB_USB->UsbDIInt0 = statusEp;
+#endif
 
                     //SETUP - IN  - IN  - IN  - OUT   (g_UsbVar.Ep0State == EP0_IN_DATA_PHASE)
                     //SETUP - OUT - OUT - OUT - IN    (g_UsbVar.Ep0State == EP0_IN_STATUS_PHASE)
@@ -1002,7 +1251,9 @@ uint32_t USB_IrqHandler(void *user_data) {
                         }
                     }
 
+#if (INGCHIPS_FAMILY != INGCHIPS_FAMILY_26)
                     AHB_USB->UsbDIInt0 = statusEp;
+#endif
                 } else {
                     statusEp = AHB_USB->UsbDIxConfig[epnum - 1].DIIntx;
 
@@ -1097,6 +1348,12 @@ uint32_t USB_IrqHandler(void *user_data) {
         g_UsbVar.UserConfig.handler(&event);
     }
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    if (status & (1U << 2)) {
+        AHB_USB->UsbOTGIntStat |= AHB_USB->UsbOTGIntStat;
+    }
+#endif
+
     return 0;
 }
 
@@ -1122,6 +1379,10 @@ USB_DEVICE_STATE_E USB_GetDeviceState(void) {
 }
 
 void USB_Close(void) {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    AHB_USB->UsbDControl |= (1U << 1); /* Soft disconnect */
+    g_UsbVar.DeviceSpeed = USB_SPEED_UNKNOWN;
+#endif
     USB_ClrConfig();
     USB_ResetTransfert();
 
@@ -1130,6 +1391,12 @@ void USB_Close(void) {
     g_UsbVar.UserConfig.handler = 0;
     g_UsbVar.UserConfig.intmask = 0;
 }
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+USB_DEVICE_SPEED_E USB_GetDeviceSpeed(void) {
+    return g_UsbVar.DeviceSpeed;
+}
+#endif
 
 void USB_SetGlobalOutNak(uint8_t enable) {
     if (U_TRUE == enable) {
