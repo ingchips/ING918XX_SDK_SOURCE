@@ -28,10 +28,10 @@
 #define TXFIFOSIZE       64
 #define USB_TXFIFO0_SIZE 16
 #define USB_TXFIFO1_SIZE 512
-#define USB_TXFIFO2_SIZE 64
-#define USB_TXFIFO3_SIZE 64
-#define USB_TXFIFO4_SIZE 64
-#define USB_TXFIFO5_SIZE 64
+#define USB_TXFIFO2_SIZE 256
+#define USB_TXFIFO3_SIZE 256
+#define USB_TXFIFO4_SIZE 128
+#define USB_TXFIFO5_SIZE 128
 #else
 /* Fixed, not allowed to change */
 #define RXFIFOSIZE 64

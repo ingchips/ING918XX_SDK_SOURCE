@@ -9,8 +9,13 @@ extern "C" {
 #endif
 
 /* Several functions of usb msc, see the macro definition in .h file */
+#define BSP_USB_MSC_RAM_DISK 0x06
 #ifndef BSP_USB_MSC_FUNC
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define BSP_USB_MSC_FUNC BSP_USB_MSC_RAM_DISK
+#else
 #define BSP_USB_MSC_FUNC BSP_USB_MSC_FLASH_DISK
+#endif
 #endif
 
 // the flag to enable disconnection(cable unplugged), valid only when DP and DM are powered by VBUS
@@ -74,6 +79,25 @@ extern "C" {
 #define USB_STRING_PRODUCT_IDX  0x02
 #define USB_STRING_PRODUCT {16,0x3,'m',0,'s',0,'c',0,'-',0,'d',0,'e',0,'v',0}
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_DEVICE_DESCRIPTOR \
+{ \
+    .size = sizeof(USB_DEVICE_DESCRIPTOR_REAL_T), \
+    .type = 1, \
+    .bcdUsb = 0x0200, \
+    .usbClass = 0x00, \
+    .usbSubClass = 0x00, \
+    .usbProto = 0x00, \
+    .ep0Mps = USB_EP0_MPS, \
+    .vendor = 0xFFF1, \
+    .product = 0xFA31, \
+    .release = 0x00, \
+    .iManufacturer = USB_STRING_MANUFACTURER_IDX, \
+    .iProduct = USB_STRING_PRODUCT_IDX, \
+    .iSerial = 0x00, \
+    .nbConfig = 0x01 \
+}
+#else
 #define USB_DEVICE_DESCRIPTOR \
 { \
     .size = sizeof(USB_DEVICE_DESCRIPTOR_REAL_T), \
@@ -91,6 +115,7 @@ extern "C" {
     .iSerial = 0x00, \
     .nbConfig = 0x01 \
 }
+#endif
 
 typedef struct
 {
@@ -134,8 +159,60 @@ typedef struct
 
 #define EP_MSC_IN (1)/* EP1 is in */
 #define EP_MSC_OUT (2)
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define EP_X_MPS_BYTES (512)
+#define EP_X_MPS_FS_BYTES (64)
+#define USBD_MSC_MAX_PACKET     EP_X_MPS_BYTES
+
+#define USB_DEVICE_QUALIFIER_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_DEVICE_QUALIFIER, \
+  .bcdUsb = 0x0200, \
+  .usbClass = 0x00, \
+  .usbSubClass = 0x00, \
+  .usbProto = 0x00, \
+  .ep0Mps = USB_EP0_MPS, \
+  .nbConfig = 0x01, \
+  .reserved = 0x00 \
+}
+
+#define USB_OTHER_SPEED_CONFIG_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_CONFIG_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_OTHER_SPEED_CONFIGURATION, \
+  .totalLength = sizeof(USB_CONFIG_DESCRIPTOR_REAL_T) + sizeof(USB_INTERFACE_DESCRIPTOR_REAL_T)*1 + \
+                 sizeof(USB_EP_DESCRIPTOR_REAL_T)*2, \
+  .nbInterface = 0x01, \
+  .configIndex = 0x01, \
+  .iDescription = 0x00, \
+  .attrib = 0x80| (SELF_POWERED<<6) | (REMOTE_WAKEUP<<5), \
+  .maxPower = 0xFA \
+}
+
+#define USB_EP_1_FS_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_MSC_IN), \
+  .attributes = USB_EP_TYPE_BULK, \
+  .mps = EP_X_MPS_FS_BYTES, \
+  .interval = 0 \
+}
+
+#define USB_EP_2_FS_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_OUT(EP_MSC_OUT), \
+  .attributes = USB_EP_TYPE_BULK, \
+  .mps = EP_X_MPS_FS_BYTES, \
+  .interval = 0 \
+}
+#else
 #define EP_X_MPS_BYTES (64)
 #define USBD_MSC_MAX_PACKET     EP_X_MPS_BYTES
+#endif
 
 #define USB_EP_1_DESCRIPTOR \
 { \

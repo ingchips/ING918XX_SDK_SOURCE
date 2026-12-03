@@ -209,9 +209,10 @@ void USB_DeviceSetThreshold(void) {
 
 void USB_ResetAndConfig(void) {
 #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
-    /* Soft-disconnect and mask global interrupt before reconfiguring DWC2 HS core. */
+    /* Soft-disconnect long enough (~25 ms) so host detects a clean detach before re-attaching. */
     AHB_USB->UsbDControl |= (1U << 1);
     AHB_USB->UsbAConfig &= ~(1U << 0);
+    nop(600000U);
 
     /* Power up transceiver and disable hardware VBUS pin sensing (software VBUSVLDEXT used). */
     AHB_USB->UsbGCCFG = (1UL << 16) | (1UL << 21);

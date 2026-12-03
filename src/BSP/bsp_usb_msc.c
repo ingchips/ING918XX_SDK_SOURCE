@@ -3,12 +3,26 @@
 #include "ingsoc.h"
 #include "platform_api.h"
 #include "bsp_usb_msc.h"
+#if BSP_USB_MSC_FUNC != BSP_USB_MSC_RAM_DISK
 #include "eflash.h"
 #include "ota_service.h"
+#endif
 
 /* User defined area */
 
-#if BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS \
+#if BSP_USB_MSC_FUNC == BSP_USB_MSC_RAM_DISK
+
+#ifndef VFS_DISK_BLOCK_SIZE
+#define VFS_DISK_BLOCK_SIZE (512U)
+#endif
+
+#ifndef VFS_DISK_BLOCK_NUM
+#define VFS_DISK_BLOCK_NUM (20U)
+#endif
+
+#define VFS_TOTAL_MEM_SIZE (VFS_DISK_BLOCK_SIZE * VFS_DISK_BLOCK_NUM)
+
+#elif BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS \
       || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_DOWNLOADER
 
 /* empty flash start address, used for usb stick */
@@ -39,6 +53,25 @@ const USB_DEVICE_DESCRIPTOR_REAL_T DeviceDescriptor __attribute__ ((aligned (4))
 #define EP_OUT_IDX 1
 const BSP_USB_DESC_STRUCTURE_T ConfigDescriptor __attribute__ ((aligned (4))) =
 {USB_CONFIG_DESCRIPTOR, {USB_INTERFACE_DESCRIPTOR},{USB_EP_1_DESCRIPTOR,USB_EP_2_DESCRIPTOR}};
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+const USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T DeviceQualifierDescriptor __attribute__ ((aligned (4))) = USB_DEVICE_QUALIFIER_DESCRIPTOR;
+const BSP_USB_DESC_STRUCTURE_T ConfigDescriptorFS __attribute__ ((aligned (4))) =
+{USB_CONFIG_DESCRIPTOR, {USB_INTERFACE_DESCRIPTOR},{USB_EP_1_FS_DESCRIPTOR,USB_EP_2_FS_DESCRIPTOR}};
+const BSP_USB_DESC_STRUCTURE_T OtherSpeedConfigDescriptorHS __attribute__ ((aligned (4))) =
+{USB_OTHER_SPEED_CONFIG_DESCRIPTOR, {USB_INTERFACE_DESCRIPTOR},{USB_EP_1_FS_DESCRIPTOR,USB_EP_2_FS_DESCRIPTOR}};
+const BSP_USB_DESC_STRUCTURE_T OtherSpeedConfigDescriptorFS __attribute__ ((aligned (4))) =
+{USB_OTHER_SPEED_CONFIG_DESCRIPTOR, {USB_INTERFACE_DESCRIPTOR},{USB_EP_1_DESCRIPTOR,USB_EP_2_DESCRIPTOR}};
+
+static const BSP_USB_DESC_STRUCTURE_T *bsp_usb_get_active_config_desc(void)
+{
+    return (USB_GetDeviceSpeed() == USB_SPEED_FULL) ? &ConfigDescriptorFS : &ConfigDescriptor;
+}
+
+static uint16_t bsp_msc_get_max_packet(void)
+{
+    return bsp_usb_get_active_config_desc()->endpoint[EP_IN_IDX].mps;
+}
+#endif
 const uint8_t StringDescriptor_0[] __attribute__ ((aligned (4))) = USB_STRING_LANGUAGE;
 const uint8_t StringDescriptor_1[] __attribute__ ((aligned (4))) = USB_STRING_MANUFACTURER;
 const uint8_t StringDescriptor_2[] __attribute__ ((aligned (4))) = USB_STRING_PRODUCT;
@@ -49,10 +82,44 @@ uint8_t DataRecvBuf[EP_X_MPS_BYTES] __attribute__ ((aligned (4)));
 uint8_t DataSendBuf[EP_X_MPS_BYTES] __attribute__ ((aligned (4)));
 uint8_t DataMscBuffer[VFS_DISK_BLOCK_SIZE];
 
-#if BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_DOWNLOADER
+#if BSP_USB_MSC_FUNC == BSP_USB_MSC_RAM_DISK
+static uint8_t msc_ram_disk[VFS_DISK_BLOCK_NUM][VFS_DISK_BLOCK_SIZE] __attribute__ ((aligned (4)));
+
+static const uint8_t msc_disk_ram_init[4][VFS_DISK_BLOCK_SIZE] =
+{
+  /* Block 0: FAT12 Boot Sector */
+  {
+      0xEB, 0x3C, 0x90, 'M', 'S', 'D', 'O', 'S', '5', '.', '0',
+      (uint8_t)(VFS_DISK_BLOCK_SIZE & 0xFFU), (uint8_t)((VFS_DISK_BLOCK_SIZE >> 8) & 0xFFU),
+      0x01, 0x01, 0x00, 0x01,
+      0x10, 0x00, /* BPB_RootEntCnt = 16 (1 sector) */
+      (uint8_t)(VFS_DISK_BLOCK_NUM & 0xFFU), (uint8_t)((VFS_DISK_BLOCK_NUM >> 8) & 0xFFU),
+      0xF8, 0x01, 0x00, /* BPB_Media = F8, BPB_FATSz16 = 1 */
+      0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x29, 0x34, 0x12, 0x00, 0x00,
+      'I', 'N', 'G', 'C', 'H', 'I', 'P', 'S', 'M', 'S', 'C',
+      'F', 'A', 'T', '1', '2', ' ', ' ', ' ',
+      [510] = 0x55, [511] = 0xAA
+  },
+  /* Block 1: FAT12 Table (Cluster 0/1 reserved, Cluster 2 = EOF) */
+  {
+      0xF8, 0xFF, 0xFF, 0xFF, 0x0F, 0x00
+  },
+  /* Block 2: Root Directory */
+  {
+      'I', 'N', 'G', 'C', 'H', 'I', 'P', 'S', 'M', 'S', 'C', 0x08, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4F, 0x6D, 0x6F, 0x56, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      'R', 'E', 'A', 'D', 'M', 'E', ' ', ' ', 'T', 'X', 'T', 0x20, 0x00, 0xC6, 0x52, 0x6D,
+      0x6F, 0x56, 0x6F, 0x56, 0x00, 0x00, 0x88, 0x6D, 0x6F, 0x56, 0x02, 0x00,
+      sizeof(README_CONTENTS) - 1U, 0x00, 0x00, 0x00
+  },
+  /* Block 3: Cluster 2 data (README.TXT) */
+  README_CONTENTS
+};
+#elif BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_DOWNLOADER
 const uint8_t msc_disk[19][VFS_DISK_BLOCK_SIZE] __MEMORY_AT(VFS_START_ADDR) =
 #endif
-#if BSP_USB_MSC_FUNC != BSP_USB_MSC_FLASH_DISK_NO_VFS
+#if (BSP_USB_MSC_FUNC != BSP_USB_MSC_FLASH_DISK_NO_VFS) && (BSP_USB_MSC_FUNC != BSP_USB_MSC_RAM_DISK)
 {
   //------------- Block0: Boot Sector -------------//
   // BS_jmpBoot = EB; BS_OEMName = MSDOS; BPB_BytsPerSec = VFS_DISK_BLOCK_SIZE; BPB_RsvdSecCnt = 1;
@@ -124,7 +191,12 @@ const uint8_t msc_disk[19][VFS_DISK_BLOCK_SIZE] __MEMORY_AT(VFS_START_ADDR) =
 
 void bsp_msc_write_sect(uint32_t sector, uint8_t *buf, uint32_t num_of_sectors)
 {
-    #if BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS
+    #if BSP_USB_MSC_FUNC == BSP_USB_MSC_RAM_DISK
+    if ((sector + num_of_sectors) <= VFS_DISK_BLOCK_NUM)
+    {
+        memcpy(msc_ram_disk[sector], buf, num_of_sectors * VFS_DISK_BLOCK_SIZE);
+    }
+    #elif BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS
     program_flash(VFS_START_ADDR + (sector * VFS_DISK_BLOCK_SIZE), buf, num_of_sectors * VFS_DISK_BLOCK_SIZE);
     #endif
 
@@ -135,7 +207,16 @@ void bsp_msc_write_sect(uint32_t sector, uint8_t *buf, uint32_t num_of_sectors)
 
 void bsp_msc_read_sect(uint32_t sector, uint8_t *buf, uint32_t num_of_sectors)
 {
-    #if BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS \
+    #if BSP_USB_MSC_FUNC == BSP_USB_MSC_RAM_DISK
+    if ((sector + num_of_sectors) <= VFS_DISK_BLOCK_NUM)
+    {
+        memcpy(buf, msc_ram_disk[sector], num_of_sectors * VFS_DISK_BLOCK_SIZE);
+    }
+    else
+    {
+        memset(buf, 0, num_of_sectors * VFS_DISK_BLOCK_SIZE);
+    }
+    #elif BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_NO_VFS \
         || BSP_USB_MSC_FUNC == BSP_USB_MSC_FLASH_DISK_DOWNLOADER
     memcpy(buf, (void*)(VFS_START_ADDR + (sector * VFS_DISK_BLOCK_SIZE)), num_of_sectors * VFS_DISK_BLOCK_SIZE);
     #endif
@@ -193,7 +274,11 @@ uint32_t bsp_msc_read_ep (uint32_t EPNum, uint8_t *pData, uint32_t size)
       }
       memcpy(pData, DataRecvBuf, cnt);
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+      USB_RecvData(EPNum, DataRecvBuf, bsp_msc_get_max_packet(), 1U << USB_TRANSFERT_FLAG_FLEXIBLE_RECV_LEN);
+#else
       USB_RecvData(EPNum, DataRecvBuf, sizeof(DataRecvBuf), 1<<USB_TRANSFERT_FLAG_FLEXIBLE_RECV_LEN);
+#endif
       return cnt;
     }
 }
@@ -214,6 +299,9 @@ void bsp_msc_clear_stall_ep(uint32_t EPNum)        /* clear EP halt status accor
     if ((n == (USB_EP_DIRECTION_IN(EP_MSC_IN))) && ((USB_Var.uEndPointMask & m) != 0)) {
         if (USB_Var.USB_MSC_CSW.dSignature == MSC_CSW_Signature) {
             bsp_msc_write_ep(USB_EP_DIRECTION_IN(EP_MSC_IN), (uint8_t *)&USB_Var.USB_MSC_CSW, sizeof(USB_Var.USB_MSC_CSW));
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            USB_Var.BulkStage = MSC_BS_CSW;
+#endif
         }
     }
 }
@@ -268,11 +356,16 @@ void bsp_msc_memory_read(void)
         USB_Var.USB_MSC_CSW.bStatus = CSW_CMD_PASSED;
         bsp_msc_set_csw();
     } else {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        uint32_t max_pkt = bsp_msc_get_max_packet();
+        n = (USB_Var.Length > max_pkt) ? max_pkt : USB_Var.Length;
+#else
         if (USB_Var.Length > USBD_MSC_MAX_PACKET) {
             n = USBD_MSC_MAX_PACKET;
         } else {
             n = USB_Var.Length;
         }
+#endif
     }
 
     if (!bsp_msc_check_media()) {
@@ -816,8 +909,28 @@ void bsp_msc_get_cbw(void)
                 (USB_Var.USB_MSC_CBW.bCBLength <  1) ||
                 (USB_Var.USB_MSC_CBW.bCBLength > 16)) {
 fail:
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            platform_printf("[USB] MSC fail CB=0x%02x flags=0x%02x len=%u\r\n",
+                            (unsigned int)USB_Var.USB_MSC_CBW.CB[0],
+                            (unsigned int)USB_Var.USB_MSC_CBW.bmFlags,
+                            (unsigned int)USB_Var.USB_MSC_CBW.dDataLength);
+            USB_Var.USB_MSC_CSW.bStatus = CSW_CMD_FAILED;
+            if (USB_Var.USB_MSC_CBW.dDataLength != 0U) {
+                if ((USB_Var.USB_MSC_CBW.bmFlags & 0x80U) != 0U) {
+                    USB_Var.USB_MSC_CSW.dSignature = MSC_CSW_Signature;
+                    USB_Var.BulkStage = MSC_BS_DATA_IN_LAST_STALL;
+                    bsp_msc_set_stall_ep(USB_EP_DIRECTION_IN(EP_MSC_IN));
+                } else {
+                    bsp_msc_set_stall_ep(EP_MSC_OUT);
+                    bsp_msc_set_csw();
+                }
+            } else {
+                bsp_msc_set_csw();
+            }
+#else
             USB_Var.USB_MSC_CSW.bStatus = CSW_CMD_FAILED;
             bsp_msc_set_csw();
+#endif
         } else {
             switch (USB_Var.USB_MSC_CBW.CB[0]) {
                 case SCSI_TEST_UNIT_READY:
@@ -930,7 +1043,9 @@ fail:
                     break;
 
                 case SCSI_REPORT_ID_INFO:
+#if (INGCHIPS_FAMILY != INGCHIPS_FAMILY_26)
                     bsp_msc_set_stall_ep(USB_EP_DIRECTION_IN(EP_MSC_IN));
+#endif
                     goto fail;
 
                 default:
@@ -999,6 +1114,18 @@ void bsp_msc_bulk_out(void)
             break;
 
         case MSC_BS_CSW:
+            #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+            if (USB_Var.BulkLen == sizeof(USB_Var.USB_MSC_CBW))
+            {
+                MSC_CBW cbw_peek;
+                memcpy(&cbw_peek, USB_Var.uBulkBuf, sizeof(cbw_peek));
+                if (cbw_peek.dSignature == MSC_CBW_Signature)
+                {
+                    USB_Var.BulkStage = MSC_BS_CBW;
+                    bsp_msc_get_cbw();
+                }
+            }
+            #endif
             // Previous transfer must be complete
             // before the next transfer begins.
             //
@@ -1043,6 +1170,10 @@ void bsp_msc_init(void)
     USB_Var.uBlockCount = USB_Var.uMemorySize / USB_Var.uBlockSize;
     USB_Var.uBlockBuf   = (uint8_t *)DataMscBuffer;
     memset(DataMscBuffer,0,sizeof(DataMscBuffer));
+#if BSP_USB_MSC_FUNC == BSP_USB_MSC_RAM_DISK
+    memset(msc_ram_disk, 0, sizeof(msc_ram_disk));
+    memcpy(msc_ram_disk, msc_disk_ram_init, sizeof(msc_disk_ram_init));
+#endif
 }
 
 static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
@@ -1054,10 +1185,21 @@ static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
     {
       case USB_EVENT_DEVICE_RESET:
       {
+        #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+        USB_Var.BulkStage = MSC_BS_CBW;
+        USB_Var.uEndPointMask = 0;
+        #endif
         #ifdef FEATURE_DISCONN_DETECT
         platform_set_timer(bsp_usb_device_disconn_timeout,160);
         #endif
       }break;
+      #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+      case USB_EVENT_DEVICE_ENUM_DONE:
+      {
+        platform_printf("[USB] MSC enum speed: %s\r\n",
+                        (USB_GetDeviceSpeed() == USB_SPEED_HIGH) ? "HS (480Mbps)" : "FS (12Mbps)");
+      }break;
+      #endif
       case USB_EVENT_DEVICE_SOF:
       {
         // handle sof, need enable interrupt in config.intmask
@@ -1104,11 +1246,27 @@ static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
               {
                 // uint8_t cfg_idx = setup->wValue&0xFF;
                 // check if the cfg_idx is correct
+                #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                const BSP_USB_DESC_STRUCTURE_T *cfg = bsp_usb_get_active_config_desc();
+                USB_Var.uBulkBufSize = cfg->endpoint[EP_OUT_IDX].mps;
+                USB_Var.BulkStage = MSC_BS_CBW;
+                status |= USB_ConfigureEp(&(cfg->endpoint[0]));
+                status |= USB_ConfigureEp(&(cfg->endpoint[1]));
+
+                status |= USB_RecvData(cfg->endpoint[EP_OUT_IDX].ep, DataRecvBuf,
+                          cfg->endpoint[EP_OUT_IDX].mps, 1U << USB_TRANSFERT_FLAG_FLEXIBLE_RECV_LEN);
+                platform_printf("[USB] MSC configured speed=%s mps=%u blocks=%u bs=%u\r\n",
+                                (USB_GetDeviceSpeed() == USB_SPEED_HIGH) ? "HS" : "FS",
+                                (unsigned int)cfg->endpoint[EP_OUT_IDX].mps,
+                                (unsigned int)USB_Var.uBlockCount,
+                                (unsigned int)USB_Var.uBlockSize);
+                #else
                 status |= USB_ConfigureEp(&(ConfigDescriptor.endpoint[0]));
                 status |= USB_ConfigureEp(&(ConfigDescriptor.endpoint[1]));
 
                 status |= USB_RecvData(ConfigDescriptor.endpoint[EP_OUT_IDX].ep, DataRecvBuf,
                           ConfigDescriptor.endpoint[EP_OUT_IDX].mps, 1<<USB_TRANSFERT_FLAG_FLEXIBLE_RECV_LEN);
+                #endif
               }
               break;
               case USB_REQUEST_DEVICE_GET_DESCRIPTOR:
@@ -1125,15 +1283,44 @@ static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
                   break;
                   case USB_REQUEST_DEVICE_DESCRIPTOR_CONFIGURATION:
                   {
+                    #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                    const BSP_USB_DESC_STRUCTURE_T *cfg = bsp_usb_get_active_config_desc();
+                    size = sizeof(BSP_USB_DESC_STRUCTURE_T);
+                    size = (setup->wLength < size) ? (setup->wLength) : size;
+
+                    status |= USB_SendData(0, (void*)cfg, size, 0);
+                    #else
                     size = sizeof(BSP_USB_DESC_STRUCTURE_T);
                     size = (setup->wLength < size) ? (setup->wLength) : size;
 
                     status |= USB_SendData(0, (void*)&ConfigDescriptor, size, 0);
+                    #endif
                   }
                   break;
+                  #if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                  case USB_REQUEST_DEVICE_DESCRIPTOR_DEVICE_QUALIFIER:
+                  {
+                    size = sizeof(USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T);
+                    size = (setup->wLength < size) ? (setup->wLength) : size;
+
+                    status |= USB_SendData(0, (void*)&DeviceQualifierDescriptor, size, 0);
+                  }
+                  break;
+                  case USB_REQUEST_DEVICE_DESCRIPTOR_OTHER_SPEED_CONFIGURATION:
+                  {
+                    const BSP_USB_DESC_STRUCTURE_T *other = (USB_GetDeviceSpeed() == USB_SPEED_FULL)
+                        ? &OtherSpeedConfigDescriptorFS
+                        : &OtherSpeedConfigDescriptorHS;
+                    size = sizeof(BSP_USB_DESC_STRUCTURE_T);
+                    size = (setup->wLength < size) ? (setup->wLength) : size;
+
+                    status |= USB_SendData(0, (void*)other, size, 0);
+                  }
+                  break;
+                  #endif
                   case USB_REQUEST_DEVICE_DESCRIPTOR_STRING:
                   {
-                    const uint8_t *addr;
+                    const uint8_t *addr = NULL;
                     switch(setup->wValue&0xFF)
                     {
                       case USB_STRING_LANGUAGE_IDX:
@@ -1151,10 +1338,17 @@ static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
                         size = sizeof(StringDescriptor_2);
                         addr = StringDescriptor_2;
                       }break;
+                      default:
+                      {
+                        status = USB_ERROR_REQUEST_NOT_SUPPORT;
+                      }break;
                     }
 
-                    size = (setup->wLength < size) ? (setup->wLength) : size;
-                    status |= USB_SendData(0, (void*)addr, size, 0);
+                    if (status == USB_ERROR_NONE)
+                    {
+                      size = (setup->wLength < size) ? (setup->wLength) : size;
+                      status |= USB_SendData(0, (void*)addr, size, 0);
+                    }
                   }
                   break;
                   default:
@@ -1229,6 +1423,9 @@ static uint32_t bsp_usb_event_handler(USB_EVNET_HANDLER_T *event)
 
                 if (setup->wValue == USB_FEATURE_ENDPOINT_STALL) {
                     bsp_msc_clr_stall_ep_(n);
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+                    bsp_msc_clear_stall_ep(n);
+#endif
                     USB_Var.uEndPointMask &= ~m;
                 }
               }
@@ -1301,6 +1498,15 @@ void bsp_usb_init(void)
 
     bsp_msc_init();
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    SYSCTRL_ClearClkGateMulti(SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_AHB_USB)
+                            | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_PinCtrl)
+                            | SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_APB1_GPIO0));
+    SYSCTRL_USBPhyConfig(BSP_USB_PHY_ENABLE, BSP_USB_PHY_DP_PULL_UP);
+    SYSCTRL_ReleaseBlock(SYSCTRL_ITEM_AHB_USB);
+    PINCTRL_SelUSB(USB_PIN_DP, USB_PIN_DM);
+    platform_set_irq_callback(PLATFORM_CB_IRQ_USB, USB_IrqHandler, NULL);
+#else
     SYSCTRL_ClearClkGateMulti(1 << SYSCTRL_ITEM_APB_USB);
     //use SYSCTRL_GetClk(SYSCTRL_ITEM_APB_USB) to confirm, USB module clock has to be 48M.
     SYSCTRL_SelectUSBClk((SYSCTRL_ClkMode)(SYSCTRL_GetPLLClk()/48000000));
@@ -1309,6 +1515,7 @@ void bsp_usb_init(void)
 
     PINCTRL_SelUSB(USB_PIN_DP,USB_PIN_DM);
     SYSCTRL_USBPhyConfig(BSP_USB_PHY_ENABLE,BSP_USB_PHY_DP_PULL_UP);
+#endif
 
     memset(&config, 0x00, sizeof(USB_INIT_CONFIG_T));
     config.intmask = USBINTMASK_SUSP | USBINTMASK_RESUME;
@@ -1318,10 +1525,19 @@ void bsp_usb_init(void)
 
 void bsp_usb_disable(void)
 {
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+    platform_enable_irq(PLATFORM_CB_IRQ_USB, 0);
+    SYSCTRL_USBPhyConfig(BSP_USB_PHY_DISABLE, 0);
+    SYSCTRL_ClearClkGateMulti(SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_AHB_USB));
+    USB_Close();
+    SYSCTRL_ResetBlock(SYSCTRL_ITEM_AHB_USB);
+    SYSCTRL_SetClkGateMulti(SYSCTRL_ITEM_MASK(SYSCTRL_ITEM_AHB_USB));
+#else
     SYSCTRL_USBPhyConfig(BSP_USB_PHY_DISABLE,0);
     SYSCTRL_ClearClkGateMulti(1 << SYSCTRL_ITEM_APB_USB);
     USB_Close();
     SYSCTRL_SetClkGateMulti(1 << SYSCTRL_ITEM_APB_USB);
+#endif
 }
 
 static void internal_bsp_usb_device_remote_wakeup_stop(void)

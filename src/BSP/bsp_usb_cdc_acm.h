@@ -67,9 +67,19 @@ extern "C" {
 #define USB_STRING_MANUFACTURER {18,0x3,'I',0,'n',0,'g',0,'c',0,'h',0,'i',0,'p',0,'s',0}
 
 #define USB_STRING_PRODUCT_IDX  0x02
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_STRING_PRODUCT {16,0x3,'c',0,'d',0,'c',0,'-',0,'d',0,'e',0,'v',0}
+#else
 #define USB_STRING_PRODUCT {16,0x3,'m',0,'s',0,'c',0,'-',0,'d',0,'e',0,'v',0}
+#endif
 
 #define USB_DEVICE_CLASS_COMMUNICATIONS        0x02
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_CDC_PID 0xFA30
+#else
+#define USB_CDC_PID 0xFA2F
+#endif
 
 #define USB_DEVICE_DESCRIPTOR \
 { \
@@ -81,7 +91,7 @@ extern "C" {
     .usbProto = 0x00, \
     .ep0Mps = USB_EP0_MPS, \
     .vendor = 0xFFF1, \
-    .product = 0xFA2F, \
+    .product = USB_CDC_PID, \
     .release = 0x00, \
     .iManufacturer = USB_STRING_MANUFACTURER_IDX, \
     .iProduct = USB_STRING_PRODUCT_IDX, \
@@ -248,6 +258,27 @@ D0: 1 - Device supports the request combination of
 
 #define EP_CDC_INI_IN (1)/* INTERRUPT */
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_EP_CDC_INI_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_CDC_INI_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = 64, \
+  .interval = 5 \
+}
+
+#define USB_EP_CDC_INI_FS_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_CDC_INI_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = 64, \
+  .interval = 2 \
+}
+#else
 #define USB_EP_CDC_INI_DESCRIPTOR \
 { \
   .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
@@ -257,6 +288,7 @@ D0: 1 - Device supports the request combination of
   .mps = 64, \
   .interval = 2 \
 }
+#endif
 
 #define USB_INTERFACE_1_DESCRIPTOR \
 { \
@@ -273,7 +305,57 @@ D0: 1 - Device supports the request combination of
 
 #define EP_CDC_BULK_OUT (2)
 #define EP_CDC_BULK_IN  (3)
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define EP_X_MPS_BYTES (512)
+#define EP_X_MPS_FS_BYTES (64)
+
+#define USB_DEVICE_QUALIFIER_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_DEVICE_QUALIFIER, \
+  .bcdUsb = 0x0200, \
+  .usbClass = USB_DEVICE_CLASS_COMMUNICATIONS, \
+  .usbSubClass = 0x00, \
+  .usbProto = 0x00, \
+  .ep0Mps = USB_EP0_MPS, \
+  .nbConfig = 0x01, \
+  .reserved = 0x00 \
+}
+
+#define USB_OTHER_SPEED_CONFIG_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_CONFIG_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_OTHER_SPEED_CONFIGURATION, \
+  .totalLength = sizeof(BSP_USB_DESC_STRUCTURE_T), \
+  .nbInterface = 0x02, \
+  .configIndex = 0x01, \
+  .iDescription = 0x00, \
+  .attrib = 0x80| (SELF_POWERED<<6) | (REMOTE_WAKEUP<<5), \
+  .maxPower = 0xFA \
+}
+
+#define USB_EP_CDC_BULK_OUT_FS_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_OUT(EP_CDC_BULK_OUT), \
+  .attributes = USB_EP_TYPE_BULK, \
+  .mps = EP_X_MPS_FS_BYTES, \
+  .interval = 0 \
+}
+
+#define USB_EP_CDC_BULK_IN_FS_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_CDC_BULK_IN), \
+  .attributes = USB_EP_TYPE_BULK, \
+  .mps = EP_X_MPS_FS_BYTES, \
+  .interval = 0 \
+}
+#else
 #define EP_X_MPS_BYTES (64)
+#endif
 
 #define USB_EP_CDC_BULK_OUT_DESCRIPTOR \
 { \
@@ -462,6 +544,7 @@ extern BSP_USB_CDC_VAR_s USB_CDC_Var;
  * @param[out] null.
  */
 extern void bsp_usb_init(void);
+extern void bsp_usb_disable(void);
 extern void bsp_usb_state_init(void);
 extern void bsp_usb_device_remote_wakeup(void);
 extern int bsp_cdc_push_data(uint8_t *data, uint32_t len);

@@ -140,6 +140,52 @@ typedef struct __attribute__((packed))
 #define EP_KB_IN (1)/* EP1 is in */
 #define EP_X_MPS_BYTES (8)
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_DEVICE_QUALIFIER_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_DEVICE_QUALIFIER_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_DEVICE_QUALIFIER, \
+  .bcdUsb = 0x0200, \
+  .usbClass = 0x00, \
+  .usbSubClass = 0x00, \
+  .usbProto = 0x00, \
+  .ep0Mps = USB_EP0_MPS, \
+  .nbConfig = 0x01, \
+  .reserved = 0x00 \
+}
+
+#define USB_OTHER_SPEED_CONFIG_DESCRIPTOR \
+{ \
+  .size = sizeof(USB_CONFIG_DESCRIPTOR_REAL_T), \
+  .type = USB_REQUEST_DEVICE_DESCRIPTOR_OTHER_SPEED_CONFIGURATION, \
+  .totalLength = sizeof(BSP_USB_DESC_STRUCTURE_T), \
+  .nbInterface = bNUM_INTERFACES, \
+  .configIndex = 0x01, \
+  .iDescription = 0x00, \
+  .attrib = 0x80| (SELF_POWERED<<6) | (REMOTE_WAKEUP<<5), \
+  .maxPower = 0xFA \
+}
+
+#define USB_EP_IN_DESCRIPTOR_KB \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_KB_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = EP_X_MPS_BYTES, \
+  .interval = 0x07 \
+}
+
+#define USB_EP_IN_FS_DESCRIPTOR_KB \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_KB_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = EP_X_MPS_BYTES, \
+  .interval = 0xA \
+}
+#else
 #define USB_EP_IN_DESCRIPTOR_KB \
 { \
   .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
@@ -149,6 +195,7 @@ typedef struct __attribute__((packed))
   .mps = EP_X_MPS_BYTES, \
   .interval = 0xA \
 }
+#endif
 
 #define USB_HID_KB_REPORT_DESCRIPTOR_SIZE (63)
 #define USB_HID_KB_REPORT_DESCRIPTOR {  \
@@ -216,6 +263,27 @@ typedef struct __attribute__((packed))
 
 #define EP_MO_IN (2)/* EP2 is in */
 
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+#define USB_EP_IN_DESCRIPTOR_MO \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_MO_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = EP_X_MPS_BYTES, \
+  .interval = 0x07 \
+}
+
+#define USB_EP_IN_FS_DESCRIPTOR_MO \
+{ \
+  .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
+  .type = 5, \
+  .ep = USB_EP_DIRECTION_IN(EP_MO_IN), \
+  .attributes = USB_EP_TYPE_INTERRUPT, \
+  .mps = EP_X_MPS_BYTES, \
+  .interval = 0xA \
+}
+#else
 #define USB_EP_IN_DESCRIPTOR_MO \
 { \
   .size = sizeof(USB_EP_DESCRIPTOR_REAL_T), \
@@ -225,6 +293,7 @@ typedef struct __attribute__((packed))
   .mps = EP_X_MPS_BYTES, \
   .interval = 0xA \
 }
+#endif
 
 #define USB_HID_MOUSE_REPORT_DESCRIPTOR_SIZE (50)
 #define USB_HID_MOUSE_REPORT_DESCRIPTOR { \
@@ -466,6 +535,8 @@ extern uint8_t bsp_usb_get_hid_keyb_led_report(void);
  * @param[out] null. 
  */
 extern void bsp_usb_handle_hid_mouse_report(int8_t x, int8_t y, uint8_t btn);
+extern void bsp_usb_handle_hid_keyb_clear_report_buffer(void);
+extern void bsp_usb_handle_hid_mouse_clear_report_buffer(void);
 
 #ifdef FEATURE_DISCONN_DETECT
 void bsp_usb_device_disconn_timeout(void);
