@@ -295,47 +295,305 @@ typedef struct {
 /* ============================================================================
  * Public APIs
  * ============================================================================ */
+
+/**
+ * @brief Get CAN controller IP version
+ *
+ * @param[in] base              CAN controller base address (`APB2_CAN0` or `APB2_CAN1`)
+ * @return                      16-bit version value (`TRIG.VER`), or 0 if `base` is NULL
+ */
 uint16_t CAN_GetVersion(CAN_TypeDef *base);
+
+/**
+ * @brief Convert CAN / CAN-FD DLC code to payload length in bytes
+ *
+ * @param[in] dlc               Raw DLC value (0..15; values > 15 are clamped to 15)
+ * @return                      Payload length in bytes (0..8, 12, 16, 20, 24, 32, 48, 64)
+ */
 uint8_t  CAN_DlcToLen(uint8_t dlc);
+
+/**
+ * @brief Convert payload length in bytes to smallest fitting CAN / CAN-FD DLC
+ *
+ * @param[in] len               Payload length in bytes (0..64)
+ * @return                      Encoded DLC value (0..15; values > 64 return 15)
+ */
 uint8_t  CAN_LenToDlc(uint8_t len);
 
+/**
+ * @brief Calculate bit-timing parameters for nominal or CAN-FD data phase
+ *
+ * Searches prescaler (1..256) and segment lengths targeting the requested bitrate
+ * and sample point (`seg1` 2..257, `seg2` 2..128 for nominal; `seg1` 2..33, `seg2`
+ * 2..16 for data phase).
+ *
+ * @param[in]  can_clk_hz               CAN protocol clock frequency in Hz
+ * @param[in]  bitrate_bps              Target bitrate in bps
+ * @param[in]  sample_point_permille    Target sample point in permille (500..950; out-of-range defaults to 800)
+ * @param[in]  is_data_phase            0: nominal (slow) phase, non-zero: CAN-FD data (fast) phase
+ * @param[out] out                      Calculated bit-timing parameters
+ * @return                              0 on success, -1 on invalid parameters or if no timing fits
+ */
 int  CAN_CalcBitTiming(uint32_t can_clk_hz, uint32_t bitrate_bps,
                        uint16_t sample_point_permille, uint8_t is_data_phase,
                        CAN_BitTiming_t *out);
+
+/**
+ * @brief Enter or exit controller software reset (`CTRL0.RESET`)
+ *
+ * Controller must be in reset before modifying bit timing (`CAN_ConfigBitTiming`)
+ * or acceptance filters (`CAN_ConfigFilter` / `CAN_EnableFilter`).
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] reset             Non-zero to enter reset, 0 to release reset
+ */
 void CAN_SetReset(CAN_TypeDef *base, uint8_t reset);
+
+/**
+ * @brief Configure nominal and optional CAN-FD data phase bit timing registers
+ *
+ * @note Controller must be in reset (`CTRL0.RESET == 1`) before calling.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] nominal           Nominal bit timing (`TIME0`; presc 1..256, seg1 2..257, seg2/sjw 1..128)
+ * @param[in] data              Optional CAN-FD data bit timing (`TIME1`; presc 1..256, seg1 2..33, seg2/sjw 1..16), or NULL to skip
+ * @return                      0 on success, -1 if `base`/`nominal` is NULL, controller is not in reset, or timing values are out of range
+ */
 int  CAN_ConfigBitTiming(CAN_TypeDef *base, const CAN_BitTiming_t *nominal,
                          const CAN_BitTiming_t *data);
+
+/**
+ * @brief Configure CAN-FD Transmitter Delay Compensation (TDC)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] enable            Non-zero to enable TDC (`ERROR0.TDCEN`), 0 to disable
+ * @param[in] ssp_offset        Secondary sample point offset (0..127)
+ * @return                      0 on success, -1 if `base` is NULL or `ssp_offset > 127`
+ */
 int  CAN_ConfigTDC(CAN_TypeDef *base, uint8_t enable, uint8_t ssp_offset);
+
+/**
+ * @brief Initialize CAN controller with full timing, buffer, filter, and mode settings
+ *
+ * Enters reset, programs bit timing, TDC, `CTRL0` buffer/FD options, `CTRL1` EWL/AFWL
+ * (preserving existing interrupt enables), optional filter 0 accept-all, releases
+ * reset, applies the requested operating mode, and clears pending interrupt flags.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] cfg               Initialization configuration structure
+ * @return                      0 on success, -1 on invalid arguments or configuration failure
+ */
 int  CAN_Init(CAN_TypeDef *base, const CAN_Config_t *cfg);
+
+/**
+ * @brief Set CAN controller operating mode
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] mode              Target operating mode (`CAN_MODE_NORMAL`, loopback, or listen-only)
+ * @param[in] self_ack          Non-zero to enable self-ACK (`CTRL0.SACK`) in `CAN_MODE_LOOPBACK_EXTERNAL`
+ * @return                      0 on success, -1 if `base` is NULL or `mode` is invalid
+ */
 int  CAN_SetMode(CAN_TypeDef *base, CAN_Mode_t mode, uint8_t self_ack);
+
+/**
+ * @brief Control external transceiver standby signal output (`CTRL0.STBY`)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] enable            Non-zero to assert standby, 0 for normal active state
+ */
 void CAN_SetStandby(CAN_TypeDef *base, uint8_t enable);
+
+/**
+ * @brief Enable or disable CAN RBUF/TBUF DMA handshake requests
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] rx_dma_en         Non-zero to enable RX buffer DMA (`CTRL0.RBUF_DMA_ENA`)
+ * @param[in] tx_dma_en         Non-zero to enable TX buffer DMA (`CTRL0.TBUF_DMA_ENA`)
+ */
 void CAN_ConfigDma(CAN_TypeDef *base, uint8_t rx_dma_en, uint8_t tx_dma_en);
+
+/**
+ * @brief Configure CiA 603 timestamp capture
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] enable            Non-zero to enable timestamping (`AC0.TIMEEN`)
+ * @param[in] at_eof            Capture point (`AC0.TIMEPOS`): 0 = SOF, non-zero = EOF
+ */
 void CAN_ConfigTimestamp(CAN_TypeDef *base, uint8_t enable, uint8_t at_eof);
 
+/**
+ * @brief Configure an acceptance filter slot
+ *
+ * @note Controller must be in reset (`CTRL0.RESET == 1`) before calling.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] index             Filter slot index (0..15)
+ * @param[in] filter            Filter code, mask (`1` = don't care, `0` = must match), IDE check, and enable flag
+ * @return                      0 on success, -1 on invalid arguments, `index >= 16`, or not in reset
+ */
 int  CAN_ConfigFilter(CAN_TypeDef *base, uint8_t index, const CAN_FilterConfig_t *filter);
+
+/**
+ * @brief Enable or disable an acceptance filter slot
+ *
+ * @note Controller must be in reset (`CTRL0.RESET == 1`) before calling.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] index             Filter slot index (0..15)
+ * @param[in] enable            Non-zero to enable, 0 to disable
+ * @return                      0 on success, -1 if `base` is NULL, `index >= 16`, or not in reset
+ */
 int  CAN_EnableFilter(CAN_TypeDef *base, uint8_t index, uint8_t enable);
+
+/**
+ * @brief Configure an acceptance filter slot to accept all standard and extended frames
+ *
+ * @note Controller must be in reset (`CTRL0.RESET == 1`) before calling.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] index             Filter slot index (0..15)
+ * @return                      0 on success, -1 if `base` is NULL, `index >= 16`, or not in reset
+ */
 int  CAN_SetFilterAcceptAll(CAN_TypeDef *base, uint8_t index);
 
+/**
+ * @brief Load a frame into the Primary Transmit Buffer (PTB) and start transmission
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] frame             Frame descriptor and payload to transmit
+ * @return                      0 on success, -1 if `base`/`frame` is NULL, 1 if in reset or PTB busy (`TPE == 1`)
+ */
 int  CAN_SendPTB(CAN_TypeDef *base, const CAN_Frame_t *frame);
+
+/**
+ * @brief Push a frame into the Secondary Transmit Buffer (STB) FIFO/priority queue
+ *
+ * Does not trigger transmission automatically; call `CAN_StartSTB()` afterward.
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] frame             Frame descriptor and payload to enqueue
+ * @return                      0 on success, -1 if `base`/`frame` is NULL, 1 if in reset or STB full (`TSFF == 1`)
+ */
 int  CAN_PushSTB(CAN_TypeDef *base, const CAN_Frame_t *frame);
+
+/**
+ * @brief Trigger transmission of queued Secondary Transmit Buffer (STB) frame(s)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] send_all          Non-zero to send all queued STB frames (`TSALL`), 0 to send one (`TSONE`)
+ */
 void CAN_StartSTB(CAN_TypeDef *base, uint8_t send_all);
+
+/**
+ * @brief Abort pending Primary Transmit Buffer (PTB) transmission (`CTRL0.TPA`)
+ *
+ * @param[in] base              CAN controller base address
+ */
 void CAN_AbortPTB(CAN_TypeDef *base);
+
+/**
+ * @brief Abort pending Secondary Transmit Buffer (STB) transmission(s) (`CTRL0.TSA`)
+ *
+ * @param[in] base              CAN controller base address
+ */
 void CAN_AbortSTB(CAN_TypeDef *base);
+
+/**
+ * @brief Read the oldest frame from the Receive Buffer (RB) and release the slot
+ *
+ * @param[in]  base             CAN controller base address
+ * @param[out] frame            Destination frame structure (ID, flags, DLC/len, KOER, timestamp, payload)
+ * @return                      0 if a frame was read, -1 if `base`/`frame` is NULL, 1 if RB is empty (`RSTAT == 0`)
+ */
 int  CAN_Receive(CAN_TypeDef *base, CAN_Frame_t *frame);
 
+/**
+ * @brief Get Receive Buffer status (`CTRL0.RSTAT`)
+ *
+ * @param[in] base              CAN controller base address
+ * @return                      0: empty, 1: below `AFWL`, 2: `>= AFWL` (not full), 3: full; 0 if `base` is NULL
+ */
 uint8_t  CAN_GetRxStatus(CAN_TypeDef *base);
+
+/**
+ * @brief Get Secondary Transmit Buffer fill status (`CTRL0.TSSTAT`)
+ *
+ * @param[in] base              CAN controller base address
+ * @return                      0: empty, 1: `<=` half full, 2: `>` half full, 3: full; 0 if `base` is NULL
+ */
 uint8_t  CAN_GetTxSecondaryStatus(CAN_TypeDef *base);
+
+/**
+ * @brief Get 64-bit CiA 603 transmission timestamp (`TTS[1]:TTS[0]`)
+ *
+ * @param[in] base              CAN controller base address
+ * @return                      64-bit transmission timestamp, or 0 if `base` is NULL
+ */
 uint64_t CAN_GetTxTimestamp(CAN_TypeDef *base);
 
+/**
+ * @brief Enable CAN controller interrupt sources (`CTRL1`)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] ie_mask           Bitmask of interrupt enables (`CAN_CTRL1_*IE_Msk` / `CAN_INT_IE_ALL`)
+ */
 void     CAN_EnableInt(CAN_TypeDef *base, uint32_t ie_mask);
+
+/**
+ * @brief Disable CAN controller interrupt sources (`CTRL1`)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] ie_mask           Bitmask of interrupt enables (`CAN_CTRL1_*IE_Msk` / `CAN_INT_IE_ALL`)
+ */
 void     CAN_DisableInt(CAN_TypeDef *base, uint32_t ie_mask);
+
+/**
+ * @brief Read active CAN controller interrupt flags (`CTRL1`)
+ *
+ * @param[in] base              CAN controller base address
+ * @return                      Bitmask of pending interrupt flags (`CAN_INT_FLAG_ALL`), or 0 if `base` is NULL
+ */
 uint32_t CAN_GetIntFlags(CAN_TypeDef *base);
+
+/**
+ * @brief Clear write-1-to-clear CAN interrupt flags (`CTRL1`)
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] if_mask           Bitmask of interrupt flags to clear (`CAN_CTRL1_*IF_Msk` / `CAN_INT_FLAG_ALL`)
+ */
 void     CAN_ClearIntFlags(CAN_TypeDef *base, uint32_t if_mask);
 
+/**
+ * @brief Read controller error counters, Bus-Off/Passive/Warning state, ALC, and KOER
+ *
+ * @param[in]  base             CAN controller base address
+ * @param[out] status           Destination error status structure
+ */
 void CAN_GetErrorStatus(CAN_TypeDef *base, CAN_ErrorStatus_t *status);
+
+/**
+ * @brief Initiate recovery from Bus-Off by clearing `CTRL0.BUSOFF`
+ *
+ * @param[in] base              CAN controller base address
+ */
 void CAN_RecoverBusOff(CAN_TypeDef *base);
 
+/**
+ * @brief Write raw 18-word TX buffer slot directly into PTB and start transmission
+ *
+ * @param[in] base              CAN controller base address
+ * @param[in] words             18-word buffer mapped to `TBUF[0..17]`
+ * @return                      0 on success, -1 if `base`/`words` is NULL, 1 if in reset or TX pending/active
+ */
 int CAN_TransmitRawSlot(CAN_TypeDef *base, const uint32_t words[18]);
+
+/**
+ * @brief Read raw 18-word RX buffer slot plus 2-word timestamp and release RB slot
+ *
+ * @param[in]  base             CAN controller base address
+ * @param[out] words            20-word destination (`words[0..17]` = `RBUF[0..17]`, `words[18..19]` = `RTS[0..1]`)
+ * @return                      0 on success, -1 if `base`/`words` is NULL, 1 if RB is empty
+ */
 int CAN_ReceiveRawSlot(CAN_TypeDef *base, uint32_t words[20]);
 
 #endif /* INGCHIPS_FAMILY_26 */
