@@ -194,8 +194,6 @@ typedef struct {
 #define CAN_AC0_ACF_EN_Pos          16U
 #define CAN_AC0_ACF_EN_Msk          (0xFFFFUL << CAN_AC0_ACF_EN_Pos)
 
-#define CAN_TRIG_VER_Msk            0xFFFFUL
-
 /* ============================================================================
  * Public Types
  * ============================================================================ */
@@ -295,14 +293,6 @@ typedef struct {
 /* ============================================================================
  * Public APIs
  * ============================================================================ */
-
-/**
- * @brief Get CAN controller IP version
- *
- * @param[in] base              CAN controller base address (`APB2_CAN0` or `APB2_CAN1`)
- * @return                      16-bit version value (`TRIG.VER`), or 0 if `base` is NULL
- */
-uint16_t CAN_GetVersion(CAN_TypeDef *base);
 
 /**
  * @brief Convert CAN / CAN-FD DLC code to payload length in bytes
@@ -577,24 +567,6 @@ void CAN_GetErrorStatus(CAN_TypeDef *base, CAN_ErrorStatus_t *status);
  * @param[in] base              CAN controller base address
  */
 void CAN_RecoverBusOff(CAN_TypeDef *base);
-
-/**
- * @brief Write raw 18-word TX buffer slot directly into PTB and start transmission
- *
- * @param[in] base              CAN controller base address
- * @param[in] words             18-word buffer mapped to `TBUF[0..17]`
- * @return                      0 on success, -1 if `base`/`words` is NULL, 1 if in reset or TX pending/active
- */
-int CAN_TransmitRawSlot(CAN_TypeDef *base, const uint32_t words[18]);
-
-/**
- * @brief Read raw 18-word RX buffer slot plus 2-word timestamp and release RB slot
- *
- * @param[in]  base             CAN controller base address
- * @param[out] words            20-word destination (`words[0..17]` = `RBUF[0..17]`, `words[18..19]` = `RTS[0..1]`)
- * @return                      0 on success, -1 if `base`/`words` is NULL, 1 if RB is empty
- */
-int CAN_ReceiveRawSlot(CAN_TypeDef *base, uint32_t words[20]);
 
 #endif /* INGCHIPS_FAMILY_26 */
 

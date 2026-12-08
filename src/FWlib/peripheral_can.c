@@ -6,12 +6,6 @@ static const uint8_t can_dlc_to_len_tab[16] = {
     0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 12u, 16u, 20u, 24u, 32u, 48u, 64u
 };
 
-uint16_t CAN_GetVersion(CAN_TypeDef *base)
-{
-    if (!base) return 0u;
-    return (uint16_t)(base->TRIG & CAN_TRIG_VER_Msk);
-}
-
 uint8_t CAN_DlcToLen(uint8_t dlc)
 {
     if (dlc > 15u) dlc = 15u;
@@ -532,34 +526,6 @@ void CAN_RecoverBusOff(CAN_TypeDef *base)
     if (!base) return;
     ctrl = base->CTRL0 & CAN_CTRL0_STABLE_MASK;
     base->CTRL0 = ctrl & ~CAN_CTRL0_BUSOFF_Msk;
-}
-
-int CAN_TransmitRawSlot(CAN_TypeDef *base, const uint32_t words[18])
-{
-    uint32_t ctrl;
-    unsigned int i;
-    if (!base || !words) return -1;
-    ctrl = base->CTRL0;
-    if (ctrl & (CAN_CTRL0_RESET_Msk | CAN_CTRL0_TPE_Msk | CAN_CTRL0_TACTIVE_Msk)) return 1;
-    ctrl = (ctrl & CAN_CTRL0_STABLE_MASK) & ~CAN_CTRL0_TBSEL_Msk;
-    base->CTRL0 = ctrl;
-    for (i = 0u; i < 18u; i++) base->TBUF[i] = words[i];
-    base->CTRL0 = ctrl | CAN_CTRL0_TPE_Msk;
-    return 0;
-}
-
-int CAN_ReceiveRawSlot(CAN_TypeDef *base, uint32_t words[20])
-{
-    uint32_t ctrl;
-    unsigned int i;
-    if (!base || !words) return -1;
-    ctrl = base->CTRL0;
-    if (!(ctrl & CAN_CTRL0_RSTAT_Msk)) return 1;
-    for (i = 0u; i < 18u; i++) words[i] = base->RBUF[i];
-    words[18] = base->RTS[0];
-    words[19] = base->RTS[1];
-    base->CTRL0 = (ctrl & CAN_CTRL0_STABLE_MASK) | CAN_CTRL0_RREL_Msk;
-    return 0;
 }
 
 #endif /* INGCHIPS_FAMILY_26 */
