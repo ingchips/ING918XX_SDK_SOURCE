@@ -2131,6 +2131,7 @@ typedef enum {
     SYSCTRL_ITEM_APB2_GPIOTE,
     SYSCTRL_ITEM_APB2_SDIO,
     SYSCTRL_ITEM_APB2_HUART2,
+    SYSCTRL_ITEM_APB2_CAN,
     SYSCTRL_ITEM_AHB_USB,
     SYSCTRL_ITEM_AHB_LPUART,
     SYSCTRL_ITEM_AHB_LPTIMER,
@@ -2170,6 +2171,7 @@ typedef enum {
 #define  SYSCTRL_ClkGate_APB2_GPIOTE            SYSCTRL_ITEM_APB2_GPIOTE
 #define  SYSCTRL_ClkGate_APB2_SDIO              SYSCTRL_ITEM_APB2_SDIO
 #define  SYSCTRL_ClkGate_APB2_HUART2            SYSCTRL_ITEM_APB2_HUART2
+#define  SYSCTRL_ClkGate_APB2_CAN               SYSCTRL_ITEM_APB2_CAN
 
 #define  SYSCTRL_ClkGate_AHB_USB                SYSCTRL_ITEM_AHB_USB
 #define  SYSCTRL_ClkGate_AHB_LPUART             SYSCTRL_ITEM_AHB_LPUART
@@ -3221,6 +3223,23 @@ void SYSCTRL_DelayCycles(uint32_t freq, uint32_t cycles);
  * and all registers are restored to their default state
  */
 void SYSCTRL_Reset(void);
+
+#if (INGCHIPS_FAMILY == INGCHIPS_FAMILY_26)
+/**
+ * @brief Configure CAN protocol clock divider (mmch_div_cfg @ 0x244).
+ *
+ * @param[in] use_pll_div   0: pll_out, non-zero: pll_div_out.
+ * @param[in] denom         Divider denominator (1..63).
+ */
+void SYSCTRL_ConfigCanClk(uint8_t use_pll_div, uint8_t denom);
+
+/**
+ * @brief Get current CAN protocol clock frequency in Hz.
+ *
+ * @return CAN clock frequency in Hz.
+ */
+uint32_t SYSCTRL_GetCanClk(void);
+#endif
 
 #ifdef __cplusplus
 } /* allow C++ to use these headers */

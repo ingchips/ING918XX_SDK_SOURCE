@@ -51,6 +51,8 @@ typedef enum
     PLATFORM_CB_IRQ_32K_CNT,
     PLATFORM_CB_IRQ_ASDM,
     PLATFORM_CB_IRQ_XO_READY,
+    PLATFORM_CB_IRQ_CAN0,
+    PLATFORM_CB_IRQ_CAN1,
 
     PLATFORM_CB_IRQ_MAX
 } platform_irq_callback_type_t;
@@ -84,8 +86,7 @@ typedef struct
 {
     __IO uint32_t OUT_CTRL[10];      // 0x00
          uint32_t Reserved0[6];
-    __IO uint32_t IN_CTRL[14];      // 0x40
-         uint32_t Reserved1[2];
+    __IO uint32_t IN_CTRL[16];      // 0x40..0x7C: io_mux_in_ctrl0..15
     __IO uint32_t PE_CTRL[2];       // 0x80
     __IO uint32_t PS_CTRL[2];       // 0x88
     __IO uint32_t PU_SEL_CTRL[2];   // 0x90
@@ -776,9 +777,9 @@ typedef struct
 #define APB2_DADC_BASE      (APB2_BASE + 0x07000)
 #define APB2_DMA_BASE       (APB2_BASE + 0x08000)
 #define APB2_GPIOTE_BASE    (APB2_BASE + 0x09000)
-/* Register-list mapping: CAN1/TDM both use 0x4002C000; hardware alias is unconfirmed. */
-#define APB2_CAN0_BASE      (APB2_BASE + 0x0b000)
-#define APB2_CAN1_BASE      (APB2_BASE + 0x0c000)
+/* Silicon-verified APB2 map: CAN0=0x4002A000 (VER=0x0706), CAN1=0x4002B000 (VER=0x0706), I2S_TDM=0x4002C000. */
+#define APB2_CAN0_BASE      (APB2_BASE + 0x0a000)
+#define APB2_CAN1_BASE      (APB2_BASE + 0x0b000)
 #define APB2_I2S_TDM_BASE   (APB2_BASE + 0x0c000)
 #define APB2_CAN0           ((CAN_TypeDef *)APB2_CAN0_BASE)
 #define APB2_CAN1           ((CAN_TypeDef *)APB2_CAN1_BASE)

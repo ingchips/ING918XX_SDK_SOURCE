@@ -2318,6 +2318,12 @@ static void SYSCTRL_ClkGateCtrl(SYSCTRL_ClkGateItem item, uint8_t v)
         case SYSCTRL_ITEM_APB2_HUART2:
             ing26_apb_gate(25, v);
             break;
+        case SYSCTRL_ITEM_APB2_CAN:
+            /* cgu_cfg3[20] is apb_clk_can_gate, while cgu_cfg4[23] is apb_clk_can_gate_dr */
+            set_reg_bit(APB1_SYSCTRL->CguCfg + 4, 1, 23);
+            set_reg_bit(APB1_SYSCTRL->CguCfg + 3, v, 20);
+            ing26_function_gate(16, v);
+            break;
         case SYSCTRL_ITEM_AHB_LPUART:
             set_reg_bit((__IO uint32_t *)(AON2_CTRL_BASE + 0x2c), v, 18);
             set_reg_bit((__IO uint32_t *)(AON2_CTRL_BASE + 0x2c), v, 7);
@@ -2508,6 +2514,9 @@ static void SYSCTRL_ResetBlockCtrl(SYSCTRL_ResetItem item, uint8_t v)
             break;
         case SYSCTRL_ClkGate_APB2_HUART2:
             set_reg_bit(APB1_SYSCTRL->RstuCfg + 0, v, 8);
+            break;
+        case SYSCTRL_ClkGate_APB2_CAN:
+            set_reg_bit(APB1_SYSCTRL->RstuCfg + 1, v, 0);
             break;
         case SYSCTRL_ClkGate_AHB_USB:
             set_reg_bit((volatile uint32_t *)(AON2_CTRL_BASE + 0x54), v, 1);
@@ -2996,6 +3005,24 @@ void SYSCTRL_USBPhyConfig(uint8_t enable, uint8_t pull_sel)
     } else {
         APB1_USB_PHY_CTRL->PHY_CTRL_CFG0 = USB_PHY_CFG0_DEFAULT | USB_PHY_CFG0_VBUSVLDEXTSEL_Msk;
     }
+}
+
+void SYSCTRL_ConfigCanClk(uint8_t use_pll_div, uint8_t denom)
+{
+    uint32_t val;
+    if (denom == 0u) denom = 1u;
+    if (denom > 63u) denom = 63u;
+    val = io_read(APB1_SYSCTRL_BASE + 0x244u);
+    val &= ~((63u << 7) | (1u << 13) | (1u << 14) | (1u << 6));
+    val |= ((uint32_t)denom << 7) | (use_pll_div ? (1u << 14) : 0u);
+    io_write(APB1_SYSCTRL_BASE + 0x244u, val | (1u << 13));
+}
+
+uint32_t SYSCTRL_GetCanClk(void)
+{
+    uint32_t reg = io_read(APB1_SYSCTRL_BASE + 0x244u);
+    uint32_t src = (reg & (1u << 14)) ? ing26_pll_div_clk() : SYSCTRL_GetPLLClk();
+    return src / (uint32_t)get_safe_divider(reg, 7, 6);
 }
 void SYSCTRL_ResetAllBlocks(void)
 {
